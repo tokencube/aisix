@@ -9,6 +9,8 @@
     "build": "tsc --noEmit",
     "start": "node dist/index.js",
     "test": "vitest run",
+    "test:e2e": "playwright test --config=playwright.config.ts",
+    "test:e2e:remote": "ROUTER_BASE_URL=https://router.zmail.bot playwright test --config=playwright.config.ts",
     "test:watch": "vitest",
     "db:migrate": "tsx src/db/migrate.ts",
     "docker:up": "docker compose up -d",

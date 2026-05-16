@@ -3,7 +3,7 @@
  */
 import { test, expect } from '@playwright/test';
 
-const BASE = 'http://localhost:8787';
+const BASE = process.env.ROUTER_BASE_URL || 'http://localhost:8787';
 const TOKEN = '07202b729140f8ede985e24d838c0070aeb71b2961a5ff3599b807d4a966c0b2';
 
 const authHeaders = {
