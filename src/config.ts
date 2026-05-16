@@ -19,8 +19,23 @@ export const config = {
     masterKey: process.env.CF_AIG_MASTER_KEY || '',
   },
 
+  deepseek: {
+    apiKey: process.env.DEEPSEEK_API_KEY || '',
+  },
+
+  openrouter: {
+    apiKey: process.env.OPENROUTER_API_KEY || '',
+  },
+
   routerToken: process.env.ROUTER_TOKEN || '',
   sessionHmacSecret: process.env.SESSION_HMAC_SECRET || '',
   magicLinkSecret: process.env.MAGIC_LINK_SECRET || '',
   resendApiKey: process.env.RESEND_API_KEY || '',
+
+  admin: {
+    email: process.env.ADMIN_EMAIL || '',
+    password: process.env.ADMIN_PASSWORD || '',
+  },
+
+  domain: process.env.ROUTER_DOMAIN || 'router.zmail.bot',
 };

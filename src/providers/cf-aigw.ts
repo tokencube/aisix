@@ -1,60 +1,35 @@
 import { config } from '../config.js';
+import { getModel } from '../lib/model-registry.js';
+import type { ChatRequest, ChatResult, ModelInfo, Provider } from './types.js';
 
-interface ChatRequest {
-  model: string;
-  messages: { role: string; content: string }[];
-  temperature?: number;
-  max_tokens?: number;
-  stream?: boolean;
-  reasoning_effort?: string;
-}
-
-interface ChatResponse {
+interface CfChatResponse {
   id: string;
   object: string;
   created: number;
   model: string;
-  choices: {
-    index: number;
-    message: { role: string; content: string };
-    finish_reason: string;
-  }[];
-  usage: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
-  };
+  choices: { index: number; message: { role: string; content: string }; finish_reason: string }[];
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }
 
-interface NonStreamResult {
-  success: boolean;
-  data?: {
-    content: string;
-    model: string;
-    usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
-  };
-  error?: string;
-  latency_ms: number;
+const base = () => config.cfAigw.base;
+const token = () => config.cfAigw.masterKey;
+
+function upstreamModel(modelId: string): string {
+  return getModel(modelId)?.upstream_model_id ?? modelId;
 }
 
-export async function callCfAigw(req: ChatRequest): Promise<NonStreamResult> {
+async function chat(req: ChatRequest): Promise<ChatResult> {
   const start = Date.now();
-  const base = config.cfAigw.base;
-  const token = config.cfAigw.masterKey;
-
-  if (!base || !token) {
+  if (!base() || !token()) {
     return { success: false, error: 'CF AI Gateway not configured', latency_ms: 0 };
   }
 
   try {
-    const res = await fetch(`${base}/chat/completions`, {
+    const res = await fetch(`${base()}/chat/completions`, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: req.model,
+        model: upstreamModel(req.model),
         messages: req.messages,
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
@@ -65,13 +40,12 @@ export async function callCfAigw(req: ChatRequest): Promise<NonStreamResult> {
     });
 
     const latency = Date.now() - start;
-
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       return { success: false, error: `CF AIGW ${res.status}: ${text}`, latency_ms: latency };
     }
 
-    const json = (await res.json()) as ChatResponse;
+    const json = (await res.json()) as CfChatResponse;
     const choice = json.choices?.[0];
     if (!choice?.message?.content) {
       return { success: false, error: 'Empty response from CF AIGW', latency_ms: latency };
@@ -91,11 +65,8 @@ export async function callCfAigw(req: ChatRequest): Promise<NonStreamResult> {
   }
 }
 
-export async function callCfAigwStream(req: ChatRequest): Promise<Response> {
-  const base = config.cfAigw.base;
-  const token = config.cfAigw.masterKey;
-
-  if (!base || !token) {
+async function chatStream(req: ChatRequest): Promise<Response> {
+  if (!base() || !token()) {
     return new Response(
       'data: {"error":"CF AI Gateway not configured"}\n\ndata: [DONE]\n',
       { status: 500, headers: { 'Content-Type': 'text/event-stream' } },
@@ -103,14 +74,11 @@ export async function callCfAigwStream(req: ChatRequest): Promise<Response> {
   }
 
   try {
-    return await fetch(`${base}/chat/completions`, {
+    return await fetch(`${base()}/chat/completions`, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: req.model,
+        model: upstreamModel(req.model),
         messages: req.messages,
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
@@ -127,20 +95,27 @@ export async function callCfAigwStream(req: ChatRequest): Promise<Response> {
   }
 }
 
-export async function fetchModels(): Promise<{ id: string; name?: string; created?: number }[]> {
-  const base = config.cfAigw.base;
-  const token = config.cfAigw.masterKey;
-  if (!base || !token) return [];
-
+async function listModels(): Promise<ModelInfo[]> {
+  if (!base() || !token()) return [];
   try {
-    const res = await fetch(`${base}/models`, {
-      headers: { 'Authorization': `Bearer ${token}` },
+    const res = await fetch(`${base()}/models`, {
+      headers: { 'Authorization': `Bearer ${token()}` },
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) return [];
-    const json = (await res.json()) as { data?: { id: string; name?: string; created?: number }[] };
+    const json = (await res.json()) as { data?: ModelInfo[] };
     return json.data ?? [];
   } catch {
     return [];
   }
 }
+
+export const cfAigwProvider: Provider = {
+  name: 'cf-aigw',
+  chat,
+  chatStream,
+  listModels,
+};
+
+// Re-export standalone functions for backwards compat
+export { chat as callCfAigw, chatStream as callCfAigwStream, listModels as fetchModels };

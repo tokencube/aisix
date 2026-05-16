@@ -7,14 +7,20 @@ export async function connectRedis(): Promise<ReturnType<typeof createClient>> {
 
   redis = createClient({
     url: process.env.REDIS_URL || 'redis://redis:6379',
+    socket: { connectTimeout: 3000, reconnectStrategy: false },
   });
 
   redis.on('error', (err) => {
     console.warn('Redis error:', err.message);
   });
 
-  await redis.connect();
-  return redis;
+  try {
+    await redis.connect();
+  } catch {
+    redis = null;
+    console.warn('Redis unavailable — rate limiting and caching disabled');
+  }
+  return redis!;
 }
 
 export function getRedis() {

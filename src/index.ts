@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { logger } from './lib/logger.js';
-import { pgPool, runMigrations } from './db/pool.js';
+import { pgPool, runMigrations, seedAdminUser } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
 import { authMiddleware } from './middleware/auth.js';
 import { chatRoutes } from './routes/chat.js';
@@ -38,39 +38,39 @@ app.route('/v1', modelRoutes);
 // ── Protected routes ────────────────────────────────────────
 const protectedRoutes = new Hono();
 protectedRoutes.use('*', authMiddleware);
-protectedRoutes.route('/chat', chatRoutes);
-protectedRoutes.route('/apikeys', apiKeyRoutes);
-protectedRoutes.route('/me', meRoutes);
-protectedRoutes.route('/logs', logRoutes);
-protectedRoutes.route('/rankings', rankingRoutes);
-protectedRoutes.route('/admin', adminRoutes);
+protectedRoutes.route('/', chatRoutes);
+protectedRoutes.route('/', apiKeyRoutes);
+protectedRoutes.route('/', meRoutes);
+protectedRoutes.route('/', logRoutes);
+protectedRoutes.route('/', rankingRoutes);
+protectedRoutes.route('/', adminRoutes);
 app.route('/v1', protectedRoutes);
 
 // ── Start ───────────────────────────────────────────────────
 const port = parseInt(process.env.PORT || '8787', 10);
 
 async function main() {
-  // Init ParadeDB
-  try {
-    await pgPool.query('SELECT 1');
-    logger.info('ParadeDB connected');
-    await runMigrations();
-  } catch (err) {
-    logger.error('ParadeDB connection failed. Starting without DB — some features disabled.');
-    logger.error(String(err));
-  }
-
-  // Init Redis
-  try {
-    await connectRedis();
-    logger.info('Redis connected');
-  } catch (err) {
-    logger.warn('Redis unavailable — rate limiting and caching disabled');
-  }
-
+  // Start HTTP server immediately
   serve({ fetch: app.fetch, port }, (info) => {
     logger.info(`Router listening on :${info.port} [mode=${process.env.RT_MODE || 'router'}]`);
   });
+
+  // Init ParadeDB in background (non-blocking)
+  pgPool.query('SELECT 1')
+    .then(async () => {
+      logger.info('ParadeDB connected');
+      await runMigrations();
+      await seedAdminUser();
+    })
+    .catch((err) => {
+      logger.error('ParadeDB unavailable — starting without DB, some features disabled');
+      logger.error(String(err));
+    });
+
+  // Init Redis in background (non-blocking)
+  connectRedis()
+    .then(() => logger.info('Redis connected'))
+    .catch(() => {}); // already logged in connectRedis
 }
 
 main();

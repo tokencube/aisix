@@ -7,6 +7,8 @@ export const pgPool = new pg.Pool({
   password: process.env.PARADEDB_PASSWORD || '',
   database: process.env.PARADEDB_DB || 'router',
   max: 20,
+  connectionTimeoutMillis: 5000,
+  query_timeout: 10000,
 });
 
 export async function runMigrations() {
@@ -86,4 +88,25 @@ export async function runMigrations() {
   `);
 
   console.log('[db] Migrations complete');
+}
+
+export async function seedAdminUser() {
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password) return;
+
+  const { rows } = await pgPool.query('SELECT 1 FROM users WHERE email = $1', [email]);
+  if (rows.length > 0) return;
+
+  const agentId = `u_${email.slice(0, 8)}`;
+  const { createHash } = await import('node:crypto');
+  const passwordHash = createHash('sha256').update(password).digest('hex');
+  const initialBalance = parseFloat(process.env.ADMIN_INITIAL_BALANCE || '100');
+
+  await pgPool.query(
+    'INSERT INTO users (agent_id, email, password_hash, balance_usd) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+    [agentId, email, passwordHash, initialBalance],
+  );
+
+  console.log(`[db] Admin user seeded: ${email} (agent_id=${agentId}, balance=$${initialBalance})`);
 }

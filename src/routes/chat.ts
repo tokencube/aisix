@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { config } from '../config.js';
 import { pgPool } from '../db/pool.js';
-import { callCfAigw, callCfAigwStream } from '../providers/cf-aigw.js';
+import { getProvider } from '../providers/registry.js';
+import { getModel, getModelProvider, calcModelCost } from '../lib/model-registry.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
 import { getAuth } from '../middleware/auth.js';
+import type { ChatRequest } from '../providers/types.js';
 
 export const chatRoutes = new Hono();
 
@@ -18,20 +20,6 @@ interface ChatRequestBody {
   reasoning_effort?: string;
 }
 
-const MODEL_PRICES: Record<string, { input: number; output: number }> = {
-  'deepseek-v4-pro': { input: 0.0014, output: 0.0042 },
-  'deepseek-v4-flash': { input: 0.00028, output: 0.0011 },
-  'deepseek-reasoner': { input: 0.00055, output: 0.00219 },
-  'deepseek-chat': { input: 0.00027, output: 0.0011 },
-  'moonshotai/kimi-k2-0905': { input: 0.002, output: 0.008 },
-};
-
-function calcCost(model: string, promptTokens: number, completionTokens: number): number {
-  const p = MODEL_PRICES[model];
-  if (!p) return 0;
-  return (promptTokens / 1000) * p.input + (completionTokens / 1000) * p.output;
-}
-
 async function checkRateLimit(agentId: string): Promise<boolean> {
   const redis = getRedis();
   if (!redis) return true;
@@ -42,6 +30,61 @@ async function checkRateLimit(agentId: string): Promise<boolean> {
   return count <= 1000;
 }
 
+function makeChatCompletion(result: { content: string; model: string; usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } }) {
+  return {
+    id: `chatcmpl-${Date.now()}`,
+    object: 'chat.completion',
+    created: Math.floor(Date.now() / 1000),
+    model: result.model,
+    choices: [{
+      index: 0,
+      message: { role: 'assistant', content: result.content },
+      finish_reason: 'stop',
+    }],
+    usage: result.usage,
+  };
+}
+
+async function resolveAndCall(body: ChatRequestBody) {
+  const modelId = body.model;
+
+  // Determine which provider handles this model
+  const providerName = getModelProvider(modelId);
+  if (!providerName) {
+    return { error: `Unknown model: ${modelId}`, status: 400 as const };
+  }
+
+  const provider = getProvider(providerName);
+  if (!provider) {
+    return { error: `Provider not available: ${providerName}`, status: 502 };
+  }
+
+  const modelSpec = getModel(modelId);
+  const upstreamId = modelSpec?.upstream_model_id ?? modelId;
+
+  const req: ChatRequest = {
+    model: upstreamId,
+    messages: body.messages,
+    temperature: body.temperature,
+    max_tokens: body.max_tokens,
+    reasoning_effort: body.reasoning_effort,
+  };
+
+  const result = await provider.chat(req);
+
+  if (!result.success) {
+    return { error: result.error || 'LLM call failed', status: 502 };
+  }
+
+  return {
+    content: result.data!.content,
+    model: result.data!.model,
+    usage: result.data!.usage,
+    latency_ms: result.latency_ms,
+    provider: providerName,
+  };
+}
+
 chatRoutes.post('/chat/completions', async (c) => {
   const authUser = getAuth(c);
   if (!authUser) {
@@ -50,7 +93,6 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   const callerAgentId = authUser.agent_id;
 
-  // Rate limit check (skip for router_token internal calls)
   if (authUser.auth_method === 'api_key' || authUser.auth_method === 'session') {
     const ok = await checkRateLimit(callerAgentId);
     if (!ok) {
@@ -69,30 +111,41 @@ chatRoutes.post('/chat/completions', async (c) => {
     return c.json({ error: 'model and messages are required' }, 400);
   }
 
-  // Passthrough mode: proxy directly to CF AIGW
+  // ── Passthrough mode: proxy directly ──
   if (config.mode === 'passthrough') {
-    if (body.stream) {
-      return callCfAigwStream(body);
+    const provider = getProvider('cf-aigw');
+    if (!provider) {
+      return c.json({ error: 'CF AIGW provider not available' }, 502);
     }
-    const result = await callCfAigw(body);
+    if (body.stream) {
+      return provider.chatStream({
+        model: body.model,
+        messages: body.messages,
+        temperature: body.temperature,
+        max_tokens: body.max_tokens,
+        reasoning_effort: body.reasoning_effort,
+      });
+    }
+    const result = await provider.chat({
+      model: body.model,
+      messages: body.messages,
+      temperature: body.temperature,
+      max_tokens: body.max_tokens,
+      reasoning_effort: body.reasoning_effort,
+    });
     if (!result.success) {
       return c.json({ error: result.error || 'LLM call failed' }, 502);
     }
-    return c.json({
-      id: `chatcmpl-${Date.now()}`,
-      object: 'chat.completion',
-      created: Math.floor(Date.now() / 1000),
+    return c.json(makeChatCompletion({
+      content: result.data!.content,
       model: result.data!.model,
-      choices: [{
-        index: 0,
-        message: { role: 'assistant', content: result.data!.content },
-        finish_reason: 'stop',
-      }],
       usage: result.data!.usage,
-    });
+    }));
   }
 
-  // Balance check for non-internal calls (router mode)
+  // ── Router mode ──
+
+  // Balance check for non-internal calls
   if (authUser.auth_method !== 'router_token') {
     const { rows: balRows } = await pgPool.query<{ balance_usd: number }>(
       'SELECT balance_usd FROM users WHERE agent_id = $1',
@@ -105,18 +158,33 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   // Streaming path
   if (body.stream) {
-    const upstream = await callCfAigwStream(body);
+    const providerName = getModelProvider(body.model);
+    if (!providerName) {
+      return c.json({ error: `Unknown model: ${body.model}` }, 400);
+    }
+    const provider = getProvider(providerName);
+    if (!provider) {
+      return c.json({ error: `Provider not available: ${providerName}` }, 502);
+    }
+
+    const upstream = await provider.chatStream({
+      model: body.model,
+      messages: body.messages,
+      temperature: body.temperature,
+      max_tokens: body.max_tokens,
+      reasoning_effort: body.reasoning_effort,
+    });
 
     if (!upstream.ok && upstream.status !== 200) {
       const text = await upstream.text().catch(() => '');
       logger.error(`chat stream failed: ${upstream.status} ${text}`);
-      return c.json({ error: `CF AIGW ${upstream.status}: ${text}` }, 502);
+      return c.json({ error: `${providerName} ${upstream.status}: ${text}` }, 502);
     }
 
     await insertLlmLog({
       agent_id: callerAgentId,
       model: body.model,
-      provider: 'cf-aigw',
+      provider: providerName,
       prompt_tokens: 0,
       completion_tokens: 0,
       total_tokens: 0,
@@ -135,15 +203,32 @@ chatRoutes.post('/chat/completions', async (c) => {
     });
   }
 
-  // Non-streaming path (router mode)
-  const result = await callCfAigw(body);
-  const cost = calcCost(
+  // Non-streaming path
+  const resolved = await resolveAndCall(body);
+
+  if ('error' in resolved) {
+    await insertLlmLog({
+      agent_id: callerAgentId,
+      model: body.model,
+      provider: 'unknown',
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+      cost_usd: 0,
+      latency_ms: 0,
+      status: 'error',
+      error_message: resolved.error,
+    });
+    return c.json({ error: resolved.error }, resolved.status as 400 | 502);
+  }
+
+  const cost = calcModelCost(
     body.model,
-    result.data?.usage.prompt_tokens || 0,
-    result.data?.usage.completion_tokens || 0,
+    resolved.usage.prompt_tokens,
+    resolved.usage.completion_tokens,
   );
 
-  if (result.success && cost > 0 && authUser.auth_method !== 'router_token') {
+  if (cost > 0 && authUser.auth_method !== 'router_token') {
     await pgPool.query(
       'UPDATE users SET balance_usd = GREATEST(0, balance_usd - $1) WHERE agent_id = $2',
       [cost, callerAgentId],
@@ -153,31 +238,14 @@ chatRoutes.post('/chat/completions', async (c) => {
   await insertLlmLog({
     agent_id: callerAgentId,
     model: body.model,
-    provider: 'cf-aigw',
-    prompt_tokens: result.data?.usage.prompt_tokens || 0,
-    completion_tokens: result.data?.usage.completion_tokens || 0,
-    total_tokens: result.data?.usage.total_tokens || 0,
+    provider: resolved.provider,
+    prompt_tokens: resolved.usage.prompt_tokens,
+    completion_tokens: resolved.usage.completion_tokens,
+    total_tokens: resolved.usage.total_tokens,
     cost_usd: cost,
-    latency_ms: result.latency_ms,
-    status: result.success ? 'success' : 'error',
-    error_message: result.error,
+    latency_ms: resolved.latency_ms,
+    status: 'success',
   });
 
-  if (!result.success) {
-    logger.error(`chat failed: ${result.error}`);
-    return c.json({ error: result.error || 'LLM call failed' }, 502);
-  }
-
-  return c.json({
-    id: `chatcmpl-${Date.now()}`,
-    object: 'chat.completion',
-    created: Math.floor(Date.now() / 1000),
-    model: result.data!.model,
-    choices: [{
-      index: 0,
-      message: { role: 'assistant', content: result.data!.content },
-      finish_reason: 'stop',
-    }],
-    usage: result.data!.usage,
-  });
+  return c.json(makeChatCompletion(resolved));
 });
