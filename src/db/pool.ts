@@ -1,0 +1,87 @@
+import pg from 'pg';
+
+export const pgPool = new pg.Pool({
+  host: process.env.PARADEDB_HOST || 'paradedb',
+  port: parseInt(process.env.PARADEDB_PORT || '5432', 10),
+  user: process.env.PARADEDB_USER || 'router',
+  password: process.env.PARADEDB_PASSWORD || '',
+  database: process.env.PARADEDB_DB || 'router',
+  max: 20,
+});
+
+export async function runMigrations() {
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      agent_id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      balance_usd REAL NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS api_keys (
+      key_hash TEXT PRIMARY KEY,
+      key_prefix TEXT NOT NULL,
+      agent_id TEXT NOT NULL REFERENCES users(agent_id),
+      label TEXT,
+      scopes TEXT[] NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      last_used_at TIMESTAMPTZ,
+      revoked_at TIMESTAMPTZ
+    )
+  `);
+
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS llm_logs (
+      id SERIAL PRIMARY KEY,
+      agent_id TEXT NOT NULL,
+      model TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      prompt_tokens INT NOT NULL DEFAULT 0,
+      completion_tokens INT NOT NULL DEFAULT 0,
+      total_tokens INT NOT NULL DEFAULT 0,
+      cost_usd REAL NOT NULL DEFAULT 0,
+      latency_ms INT NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'success',
+      error_message TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pgPool.query(`
+    CREATE INDEX IF NOT EXISTS idx_llm_logs_agent_id ON llm_logs(agent_id);
+    CREATE INDEX IF NOT EXISTS idx_llm_logs_created_at ON llm_logs(created_at);
+  `);
+
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS otp_codes (
+      email_hash TEXT PRIMARY KEY,
+      code_hash TEXT NOT NULL,
+      agent_id TEXT,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS provider_state (
+      provider TEXT PRIMARY KEY,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      last_error TEXT,
+      last_error_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      agent_id TEXT PRIMARY KEY,
+      daily_calls INT NOT NULL DEFAULT 0,
+      date DATE NOT NULL DEFAULT CURRENT_DATE,
+      max_daily INT NOT NULL DEFAULT 1000
+    )
+  `);
+
+  console.log('[db] Migrations complete');
+}

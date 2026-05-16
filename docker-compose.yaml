@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  router:
+    build: .
+    container_name: router
+    ports:
+      - '${PORT:-8787}:8787'
+    env_file:
+      - .env
+    depends_on:
+      paradedb:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:8787/health').then(r=>r.ok?process.exit(0):process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  paradedb:
+    image: paradedb/paradedb:v0.18.9-pg17
+    container_name: router-paradedb
+    ports:
+      - '${PARADEDB_PORT:-5432}:5432'
+    environment:
+      POSTGRES_USER: ${PARADEDB_USER:-router}
+      POSTGRES_PASSWORD: ${PARADEDB_PASSWORD}
+      POSTGRES_DB: ${PARADEDB_DB:-router}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${PARADEDB_USER:-router} -d ${PARADEDB_DB:-router}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: router-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redisdata:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:
+  redisdata:
