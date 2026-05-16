@@ -4,6 +4,8 @@ import { pgPool } from '../db/pool.js';
 import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { sha256hex, sha256hexShort } from '../lib/sha256.js';
+import { hashPassword, verifyPassword } from '../lib/password.js';
+import { sendEmail, otpEmailHtml } from '../lib/email.js';
 
 export const authRoutes = new Hono();
 
@@ -21,6 +23,115 @@ function deriveAgentId(email: string): string {
   return `u_${sha256hexShort(`email:${email.toLowerCase().trim()}`)}`;
 }
 
+function issueSessionToken(agentId: string): string {
+  const ts = Date.now().toString();
+  const sig = sha256hex(`${config.sessionHmacSecret}:${agentId}:${ts}`).slice(0, 32);
+  return `${agentId}.${ts}.${sig}`;
+}
+
+// ── Register ─────────────────────────────────────────────────
+authRoutes.post('/auth/register', async (c) => {
+  let body: { email?: string; password?: string };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+  }
+
+  const email = (body.email || '').toLowerCase().trim();
+  const password = (body.password || '').trim();
+
+  if (!email.includes('@') || email.length > 254) {
+    return c.json({ success: false, error: 'Invalid email' }, 400);
+  }
+  if (password.length < 8) {
+    return c.json({ success: false, error: 'Password must be at least 8 characters' }, 400);
+  }
+
+  const agentId = deriveAgentId(email);
+  const passwordHash = await hashPassword(password);
+
+  try {
+    await pgPool.query(
+      `INSERT INTO users (agent_id, email, password_hash, balance_usd)
+       VALUES ($1, $2, $3, 1.0)
+       ON CONFLICT (agent_id) DO NOTHING`,
+      [agentId, email, passwordHash],
+    );
+
+    // Check if user already existed
+    const { rows } = await pgPool.query<{ password_hash: string | null }>(
+      'SELECT password_hash FROM users WHERE agent_id = $1',
+      [agentId],
+    );
+
+    if (rows[0]?.password_hash && rows[0].password_hash !== passwordHash) {
+      return c.json({ success: false, error: 'Email already registered. Use login instead.' }, 409);
+    }
+
+    const token = issueSessionToken(agentId);
+
+    logger.info(`User registered: ${email} → ${agentId}`);
+
+    return c.json({
+      success: true,
+      data: { agent_id: agentId, email, token },
+    });
+  } catch (err) {
+    logger.error(`Register failed: ${String(err)}`);
+    return c.json({ success: false, error: 'Registration failed' }, 500);
+  }
+});
+
+// ── Login ────────────────────────────────────────────────────
+authRoutes.post('/auth/login', async (c) => {
+  let body: { email?: string; password?: string };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+  }
+
+  const email = (body.email || '').toLowerCase().trim();
+  const password = (body.password || '').trim();
+
+  if (!email || !password) {
+    return c.json({ success: false, error: 'email and password are required' }, 400);
+  }
+
+  const agentId = deriveAgentId(email);
+
+  try {
+    const { rows } = await pgPool.query<{ password_hash: string | null }>(
+      'SELECT password_hash FROM users WHERE agent_id = $1',
+      [agentId],
+    );
+
+    const storedHash = rows[0]?.password_hash;
+    if (!storedHash) {
+      return c.json({ success: false, error: 'Invalid email or password' }, 401);
+    }
+
+    const valid = await verifyPassword(password, storedHash);
+    if (!valid) {
+      return c.json({ success: false, error: 'Invalid email or password' }, 401);
+    }
+
+    const token = issueSessionToken(agentId);
+
+    logger.info(`User logged in: ${email} → ${agentId}`);
+
+    return c.json({
+      success: true,
+      data: { agent_id: agentId, email, token },
+    });
+  } catch (err) {
+    logger.error(`Login failed: ${String(err)}`);
+    return c.json({ success: false, error: 'Login failed' }, 500);
+  }
+});
+
+// ── OTP Send ─────────────────────────────────────────────────
 authRoutes.post('/auth/otp/send', async (c) => {
   let body: { email?: string };
   try {
@@ -37,11 +148,10 @@ authRoutes.post('/auth/otp/send', async (c) => {
   const code = generateOtpCode();
   const emailHash = sha256hex(email);
   const codeHash = sha256hex(code);
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 min TTL
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
   const agentId = deriveAgentId(email);
 
   try {
-    // Upsert: delete old code for this email, insert new one
     await pgPool.query('DELETE FROM otp_codes WHERE email_hash = $1', [emailHash]);
     await pgPool.query(
       `INSERT INTO otp_codes (email_hash, code_hash, agent_id, expires_at)
@@ -49,16 +159,25 @@ authRoutes.post('/auth/otp/send', async (c) => {
       [emailHash, codeHash, agentId, expiresAt],
     );
 
-    // Ensure user record exists
     await pgPool.query(
       `INSERT INTO users (agent_id, email) VALUES ($1, $2)
        ON CONFLICT (agent_id) DO UPDATE SET email = EXCLUDED.email`,
       [agentId, email],
     );
 
-    logger.info(`OTP sent to ${email} (code: ${code})`);
+    logger.info(`OTP generated for ${email} (code: ${code})`);
 
-    // TODO Phase 3: Send actual email via Resend
+    // Send actual email via Resend
+    const sent = await sendEmail({
+      to: email,
+      subject: 'Zmail Login Code',
+      html: otpEmailHtml(code),
+    });
+
+    if (!sent) {
+      logger.warn(`OTP email failed to send to ${email} (Resend may not be configured)`);
+    }
+
     return c.json({ success: true, message: 'OTP code sent' });
   } catch (err) {
     logger.error(`OTP send failed: ${String(err)}`);
@@ -66,6 +185,7 @@ authRoutes.post('/auth/otp/send', async (c) => {
   }
 });
 
+// ── OTP Verify ───────────────────────────────────────────────
 authRoutes.post('/auth/otp/verify', async (c) => {
   let body: { email?: string; code?: string };
   try {
@@ -108,11 +228,9 @@ authRoutes.post('/auth/otp/verify', async (c) => {
       return c.json({ success: false, error: 'Code expired' }, 401);
     }
 
-    // One-shot: delete after successful verification
     await pgPool.query('DELETE FROM otp_codes WHERE email_hash = $1', [emailHash]);
 
-    // Issue session token
-    const token = sha256hex(`${config.sessionHmacSecret}:${record.agent_id}:${Date.now()}`);
+    const token = issueSessionToken(record.agent_id);
 
     logger.info(`OTP verified for ${email} → agent ${record.agent_id}`);
 

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { pgPool } from '../db/pool.js';
 import { sha256hex } from '../lib/sha256.js';
 import { logger } from '../lib/logger.js';
+import { getAuth } from '../middleware/auth.js';
 
 export const apiKeyRoutes = new Hono();
 
@@ -22,14 +23,15 @@ function bytesToHex(bytes: Uint8Array): string {
 }
 
 function getCallerAgentId(c: any): string {
-  return c.req.header('X-Router-Caller-Agent-Id') || '';
+  const authUser = getAuth(c);
+  return authUser?.agent_id || '';
 }
 
 // POST /v1/apikeys — create a new API key
 apiKeyRoutes.post('/apikeys', async (c) => {
   const agentId = getCallerAgentId(c);
   if (!agentId) {
-    return c.json({ success: false, error: 'X-Router-Caller-Agent-Id required' }, 400);
+    return c.json({ success: false, error: 'Unauthorized' }, 401);
   }
 
   let body: { label?: string; scopes?: string[] };
@@ -75,7 +77,7 @@ apiKeyRoutes.post('/apikeys', async (c) => {
 apiKeyRoutes.get('/apikeys', async (c) => {
   const agentId = getCallerAgentId(c);
   if (!agentId) {
-    return c.json({ success: false, error: 'X-Router-Caller-Agent-Id required' }, 400);
+    return c.json({ success: false, error: 'Unauthorized' }, 401);
   }
 
   try {
@@ -108,7 +110,7 @@ apiKeyRoutes.delete('/apikeys/:hash', async (c) => {
   const hash = c.req.param('hash');
   const agentId = getCallerAgentId(c);
   if (!agentId) {
-    return c.json({ success: false, error: 'X-Router-Caller-Agent-Id required' }, 400);
+    return c.json({ success: false, error: 'Unauthorized' }, 401);
   }
 
   try {

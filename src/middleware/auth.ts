@@ -1,0 +1,100 @@
+import type { Context, Next } from 'hono';
+import { pgPool } from '../db/pool.js';
+import { sha256hex } from '../lib/sha256.js';
+import { config } from '../config.js';
+
+export interface AuthUser {
+  agent_id: string;
+  email: string;
+  auth_method: 'router_token' | 'api_key' | 'session';
+}
+
+export async function authMiddleware(c: Context, next: Next): Promise<Response | void> {
+  const auth = c.req.header('Authorization') || '';
+
+  // 1. Router token (internal service auth)
+  if (config.routerToken && auth === `Bearer ${config.routerToken}`) {
+    const agentId = c.req.header('X-Router-Caller-Agent-Id') || '';
+    c.set('auth', {
+      agent_id: agentId,
+      email: '',
+      auth_method: 'router_token',
+    } as AuthUser);
+    return next();
+  }
+
+  // 2. zb_ API key (user auth)
+  if (auth.startsWith('Bearer zb_') && auth.length === 75) {
+    const keyHash = sha256hex(auth.slice(7));
+    try {
+      const { rows } = await pgPool.query<{ agent_id: string; revoked_at: string | null }>(
+        'SELECT agent_id, revoked_at FROM api_keys WHERE key_hash = $1',
+        [keyHash],
+      );
+      if (rows.length > 0) {
+        const row = rows[0]!;
+        if (!row.revoked_at) {
+          // Update last_used_at
+          await pgPool.query(
+            'UPDATE api_keys SET last_used_at = NOW() WHERE key_hash = $1',
+            [keyHash],
+          ).catch(() => {});
+
+          c.set('auth', {
+            agent_id: row.agent_id,
+            email: '',
+            auth_method: 'api_key',
+          } as AuthUser);
+          return next();
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Session token (cookie-based auth)
+  const cookies = parseCookies(c.req.header('Cookie') || '');
+  const sessionToken = cookies['router_session'];
+  if (sessionToken) {
+    const parts = sessionToken.split('.');
+    if (parts.length === 3) {
+      // Simple HMAC session verification
+      const agentId = parts[0]!;
+      const ts = parts[1]!;
+      const sig = parts[2]!;
+      const expected = sha256hex(`${config.sessionHmacSecret}:${agentId}:${ts}`).slice(0, 32);
+      if (sig === expected) {
+        const age = Date.now() - parseInt(ts, 10);
+        if (age < 7 * 24 * 60 * 60 * 1000) { // 7 day TTL
+          try {
+            const { rows } = await pgPool.query<{ email: string }>(
+              'SELECT email FROM users WHERE agent_id = $1',
+              [agentId],
+            );
+            c.set('auth', {
+              agent_id: agentId,
+              email: rows[0]?.email || '',
+              auth_method: 'session',
+            } as AuthUser);
+            return next();
+          } catch {}
+        }
+      }
+    }
+  }
+
+  return c.json({ error: 'Unauthorized' }, 401);
+}
+
+export function getAuth(c: Context): AuthUser | null {
+  return c.get('auth') || null;
+}
+
+function parseCookies(header: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    out[part.slice(0, eq).trim()] = part.slice(eq + 1).trim();
+  }
+  return out;
+}

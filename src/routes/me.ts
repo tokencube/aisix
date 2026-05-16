@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { pgPool } from '../db/pool.js';
 import { logger } from '../lib/logger.js';
+import { getAuth } from '../middleware/auth.js';
 
 export const meRoutes = new Hono();
 
@@ -18,11 +19,11 @@ interface UsageRow {
 }
 
 meRoutes.get('/me', async (c) => {
-  const agentId = c.req.header('X-Router-Caller-Agent-Id') || '';
-
-  if (!agentId) {
-    return c.json({ success: false, error: 'X-Router-Caller-Agent-Id required' }, 400);
+  const authUser = getAuth(c);
+  if (!authUser) {
+    return c.json({ success: false, error: 'Unauthorized' }, 401);
   }
+  const agentId = authUser.agent_id;
 
   try {
     // Get user profile

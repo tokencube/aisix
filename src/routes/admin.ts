@@ -3,17 +3,18 @@ import { pgPool } from '../db/pool.js';
 import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
+import { getAuth } from '../middleware/auth.js';
 
 export const adminRoutes = new Hono();
 
-function requireAdmin(c: any): boolean {
-  const auth = c.req.header('Authorization') || '';
-  return auth === `Bearer ${config.routerToken}`;
+function isAdmin(c: any): boolean {
+  const authUser = getAuth(c);
+  return authUser?.auth_method === 'router_token';
 }
 
 // GET /v1/admin/health — full health check
 adminRoutes.get('/admin/health', async (c) => {
-  if (!requireAdmin(c)) {
+  if (!isAdmin(c)) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
@@ -69,7 +70,7 @@ adminRoutes.get('/admin/health', async (c) => {
 
 // POST /v1/admin/failover/:provider — toggle provider enabled state
 adminRoutes.post('/admin/failover/:provider', async (c) => {
-  if (!requireAdmin(c)) {
+  if (!isAdmin(c)) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
@@ -109,7 +110,7 @@ adminRoutes.post('/admin/failover/:provider', async (c) => {
 
 // GET /v1/admin/providers — list all provider states
 adminRoutes.get('/admin/providers', async (c) => {
-  if (!requireAdmin(c)) {
+  if (!isAdmin(c)) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 

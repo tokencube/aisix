@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { pgPool } from '../db/pool.js';
 import { logger } from '../lib/logger.js';
+import { getAuth } from '../middleware/auth.js';
 
 export const logRoutes = new Hono();
 
@@ -20,7 +21,8 @@ interface LlmLogRow {
 }
 
 logRoutes.get('/logs', async (c) => {
-  const agentId = c.req.header('X-Router-Caller-Agent-Id') || '';
+  const authUser = getAuth(c);
+  const agentId = authUser?.agent_id || '';
   const limit = Math.min(parseInt(c.req.query('limit') || '50', 10), 200);
 
   try {

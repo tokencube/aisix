@@ -4,6 +4,7 @@ import { serve } from '@hono/node-server';
 import { logger } from './lib/logger.js';
 import { pgPool, runMigrations } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
+import { authMiddleware } from './middleware/auth.js';
 import { chatRoutes } from './routes/chat.js';
 import { modelRoutes } from './routes/models.js';
 import { authRoutes } from './routes/auth.js';
@@ -30,15 +31,20 @@ app.get('/health', (c) =>
   c.json({ status: 'ok', mode: process.env.RT_MODE || 'router', ts: Date.now() })
 );
 
-// ── Routes ──────────────────────────────────────────────────
-app.route('/v1', chatRoutes);
-app.route('/v1', modelRoutes);
+// ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);
-app.route('/v1', apiKeyRoutes);
-app.route('/v1', meRoutes);
-app.route('/v1', logRoutes);
-app.route('/v1', rankingRoutes);
-app.route('/v1', adminRoutes);
+app.route('/v1', modelRoutes);
+
+// ── Protected routes ────────────────────────────────────────
+const protectedRoutes = new Hono();
+protectedRoutes.use('*', authMiddleware);
+protectedRoutes.route('/chat', chatRoutes);
+protectedRoutes.route('/apikeys', apiKeyRoutes);
+protectedRoutes.route('/me', meRoutes);
+protectedRoutes.route('/logs', logRoutes);
+protectedRoutes.route('/rankings', rankingRoutes);
+protectedRoutes.route('/admin', adminRoutes);
+app.route('/v1', protectedRoutes);
 
 // ── Start ───────────────────────────────────────────────────
 const port = parseInt(process.env.PORT || '8787', 10);

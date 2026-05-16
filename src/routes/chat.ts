@@ -1,9 +1,11 @@
 import { Hono } from 'hono';
 import { config } from '../config.js';
+import { pgPool } from '../db/pool.js';
 import { callCfAigw } from '../providers/cf-aigw.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
+import { getAuth } from '../middleware/auth.js';
 
 export const chatRoutes = new Hono();
 
@@ -41,18 +43,15 @@ async function checkRateLimit(agentId: string): Promise<boolean> {
 }
 
 chatRoutes.post('/chat/completions', async (c) => {
-  const auth = c.req.header('Authorization') || '';
-  const isRouterToken = auth === `Bearer ${config.routerToken}`;
-  const isUserKey = auth.startsWith('Bearer zb_');
-
-  if (!isRouterToken && !isUserKey) {
+  const authUser = getAuth(c);
+  if (!authUser) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 
-  const callerAgentId = c.req.header('X-Router-Caller-Agent-Id') || 'anonymous';
+  const callerAgentId = authUser.agent_id;
 
-  // Rate limit check
-  if (isUserKey) {
+  // Rate limit check (skip for router_token internal calls)
+  if (authUser.auth_method === 'api_key' || authUser.auth_method === 'session') {
     const ok = await checkRateLimit(callerAgentId);
     if (!ok) {
       return c.json({ error: 'Rate limit exceeded. Max 1000 calls/day.' }, 429);
@@ -70,44 +69,32 @@ chatRoutes.post('/chat/completions', async (c) => {
     return c.json({ error: 'model and messages are required' }, 400);
   }
 
-  // In passthrough mode, just proxy to CF AI Gateway
-  if (config.mode === 'passthrough') {
-    const result = await callCfAigw(body);
-
-    await insertLlmLog({
-      agent_id: callerAgentId,
-      model: body.model,
-      provider: 'cf-aigw',
-      prompt_tokens: result.data?.usage.prompt_tokens || 0,
-      completion_tokens: result.data?.usage.completion_tokens || 0,
-      total_tokens: result.data?.usage.total_tokens || 0,
-      cost_usd: calcCost(body.model, result.data?.usage.prompt_tokens || 0, result.data?.usage.completion_tokens || 0),
-      latency_ms: result.latency_ms,
-      status: result.success ? 'success' : 'error',
-      error_message: result.error,
-    });
-
-    if (!result.success) {
-      logger.error(`chat failed: ${result.error}`);
-      return c.json({ error: result.error || 'LLM call failed' }, 502);
+  // Balance check for non-internal calls
+  if (authUser.auth_method !== 'router_token') {
+    const { rows: balRows } = await pgPool.query<{ balance_usd: number }>(
+      'SELECT balance_usd FROM users WHERE agent_id = $1',
+      [callerAgentId],
+    );
+    if (!balRows[0] || balRows[0].balance_usd <= 0) {
+      return c.json({ error: 'Insufficient balance. Top up to continue.' }, 402);
     }
-
-    return c.json({
-      id: `chatcmpl-${Date.now()}`,
-      object: 'chat.completion',
-      created: Math.floor(Date.now() / 1000),
-      model: result.data!.model,
-      choices: [{
-        index: 0,
-        message: { role: 'assistant', content: result.data!.content },
-        finish_reason: 'stop',
-      }],
-      usage: result.data!.usage,
-    });
   }
 
-  // Full router mode: same for now, extended with model routing in Phase 4
+  // Call LLM
   const result = await callCfAigw(body);
+  const cost = calcCost(
+    body.model,
+    result.data?.usage.prompt_tokens || 0,
+    result.data?.usage.completion_tokens || 0,
+  );
+
+  // Deduct balance on success
+  if (result.success && cost > 0 && authUser.auth_method !== 'router_token') {
+    await pgPool.query(
+      'UPDATE users SET balance_usd = GREATEST(0, balance_usd - $1) WHERE agent_id = $2',
+      [cost, callerAgentId],
+    ).catch(() => {});
+  }
 
   await insertLlmLog({
     agent_id: callerAgentId,
@@ -116,7 +103,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     prompt_tokens: result.data?.usage.prompt_tokens || 0,
     completion_tokens: result.data?.usage.completion_tokens || 0,
     total_tokens: result.data?.usage.total_tokens || 0,
-    cost_usd: calcCost(body.model, result.data?.usage.prompt_tokens || 0, result.data?.usage.completion_tokens || 0),
+    cost_usd: cost,
     latency_ms: result.latency_ms,
     status: result.success ? 'success' : 'error',
     error_message: result.error,

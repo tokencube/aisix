@@ -14,10 +14,12 @@ export async function runMigrations() {
     CREATE TABLE IF NOT EXISTS users (
       agent_id TEXT PRIMARY KEY,
       email TEXT UNIQUE NOT NULL,
+      password_hash TEXT,
       balance_usd REAL NOT NULL DEFAULT 0,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT`);
 
   await pgPool.query(`
     CREATE TABLE IF NOT EXISTS api_keys (
