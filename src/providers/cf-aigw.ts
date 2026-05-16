@@ -26,7 +26,7 @@ interface ChatResponse {
   };
 }
 
-interface ProviderResult {
+interface NonStreamResult {
   success: boolean;
   data?: {
     content: string;
@@ -37,7 +37,7 @@ interface ProviderResult {
   latency_ms: number;
 }
 
-export async function callCfAigw(req: ChatRequest): Promise<ProviderResult> {
+export async function callCfAigw(req: ChatRequest): Promise<NonStreamResult> {
   const start = Date.now();
   const base = config.cfAigw.base;
   const token = config.cfAigw.masterKey;
@@ -59,6 +59,7 @@ export async function callCfAigw(req: ChatRequest): Promise<ProviderResult> {
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
         stream: false,
+        ...(req.reasoning_effort ? { reasoning_effort: req.reasoning_effort } : {}),
       }),
       signal: AbortSignal.timeout(120_000),
     });
@@ -87,5 +88,59 @@ export async function callCfAigw(req: ChatRequest): Promise<ProviderResult> {
     };
   } catch (err) {
     return { success: false, error: String(err), latency_ms: Date.now() - start };
+  }
+}
+
+export async function callCfAigwStream(req: ChatRequest): Promise<Response> {
+  const base = config.cfAigw.base;
+  const token = config.cfAigw.masterKey;
+
+  if (!base || !token) {
+    return new Response(
+      'data: {"error":"CF AI Gateway not configured"}\n\ndata: [DONE]\n',
+      { status: 500, headers: { 'Content-Type': 'text/event-stream' } },
+    );
+  }
+
+  try {
+    return await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: req.model,
+        messages: req.messages,
+        temperature: req.temperature ?? 0.7,
+        max_tokens: req.max_tokens ?? 4096,
+        stream: true,
+        ...(req.reasoning_effort ? { reasoning_effort: req.reasoning_effort } : {}),
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (err) {
+    return new Response(
+      `data: {"error":"${String(err).replace(/"/g, '\\"')}"}\n\ndata: [DONE]\n`,
+      { status: 502, headers: { 'Content-Type': 'text/event-stream' } },
+    );
+  }
+}
+
+export async function fetchModels(): Promise<{ id: string; name?: string; created?: number }[]> {
+  const base = config.cfAigw.base;
+  const token = config.cfAigw.masterKey;
+  if (!base || !token) return [];
+
+  try {
+    const res = await fetch(`${base}/models`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { data?: { id: string; name?: string; created?: number }[] };
+    return json.data ?? [];
+  } catch {
+    return [];
   }
 }

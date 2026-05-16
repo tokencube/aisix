@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { config } from '../config.js';
 import { pgPool } from '../db/pool.js';
-import { callCfAigw } from '../providers/cf-aigw.js';
+import { callCfAigw, callCfAigwStream } from '../providers/cf-aigw.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
@@ -34,7 +34,7 @@ function calcCost(model: string, promptTokens: number, completionTokens: number)
 
 async function checkRateLimit(agentId: string): Promise<boolean> {
   const redis = getRedis();
-  if (!redis) return true; // No Redis = allow (degraded mode)
+  if (!redis) return true;
 
   const key = `rl:${agentId}:${new Date().toISOString().slice(0, 10)}`;
   const count = await redis.incr(key);
@@ -69,7 +69,30 @@ chatRoutes.post('/chat/completions', async (c) => {
     return c.json({ error: 'model and messages are required' }, 400);
   }
 
-  // Balance check for non-internal calls
+  // Passthrough mode: proxy directly to CF AIGW
+  if (config.mode === 'passthrough') {
+    if (body.stream) {
+      return callCfAigwStream(body);
+    }
+    const result = await callCfAigw(body);
+    if (!result.success) {
+      return c.json({ error: result.error || 'LLM call failed' }, 502);
+    }
+    return c.json({
+      id: `chatcmpl-${Date.now()}`,
+      object: 'chat.completion',
+      created: Math.floor(Date.now() / 1000),
+      model: result.data!.model,
+      choices: [{
+        index: 0,
+        message: { role: 'assistant', content: result.data!.content },
+        finish_reason: 'stop',
+      }],
+      usage: result.data!.usage,
+    });
+  }
+
+  // Balance check for non-internal calls (router mode)
   if (authUser.auth_method !== 'router_token') {
     const { rows: balRows } = await pgPool.query<{ balance_usd: number }>(
       'SELECT balance_usd FROM users WHERE agent_id = $1',
@@ -80,7 +103,39 @@ chatRoutes.post('/chat/completions', async (c) => {
     }
   }
 
-  // Call LLM
+  // Streaming path
+  if (body.stream) {
+    const upstream = await callCfAigwStream(body);
+
+    if (!upstream.ok && upstream.status !== 200) {
+      const text = await upstream.text().catch(() => '');
+      logger.error(`chat stream failed: ${upstream.status} ${text}`);
+      return c.json({ error: `CF AIGW ${upstream.status}: ${text}` }, 502);
+    }
+
+    await insertLlmLog({
+      agent_id: callerAgentId,
+      model: body.model,
+      provider: 'cf-aigw',
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+      cost_usd: 0,
+      latency_ms: 0,
+      status: 'success',
+    }).catch(() => {});
+
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+      },
+    });
+  }
+
+  // Non-streaming path (router mode)
   const result = await callCfAigw(body);
   const cost = calcCost(
     body.model,
@@ -88,7 +143,6 @@ chatRoutes.post('/chat/completions', async (c) => {
     result.data?.usage.completion_tokens || 0,
   );
 
-  // Deduct balance on success
   if (result.success && cost > 0 && authUser.auth_method !== 'router_token') {
     await pgPool.query(
       'UPDATE users SET balance_usd = GREATEST(0, balance_usd - $1) WHERE agent_id = $2',
