@@ -13,16 +13,26 @@ import { meRoutes } from './routes/me.js';
 import { logRoutes } from './routes/logs.js';
 import { rankingRoutes } from './routes/rankings.js';
 import { adminRoutes } from './routes/admin.js';
+import { sha256hex } from './lib/sha256.js';
 
 const app = new Hono();
 
 // ── Middleware ──────────────────────────────────────────────
+// X-Request-ID — unique request identifier
+app.use('*', async (c, next) => {
+  c.res.headers.set('X-Request-ID', sha256hex(`${Date.now()}:${Math.random()}`).slice(0, 16));
+  await next();
+});
+
+// Timing + access log
 app.use('*', async (c, next) => {
   const start = Date.now();
   await next();
   const ms = Date.now() - start;
   if (c.res.status >= 400) {
     logger.warn(`${c.req.method} ${c.req.path} ${c.res.status} ${ms}ms`);
+  } else {
+    logger.info(`${c.req.method} ${c.req.path} ${c.res.status} ${ms}ms`);
   }
 });
 

@@ -51,12 +51,12 @@ async function resolveAndCall(body: ChatRequestBody) {
   // Determine which provider handles this model
   const providerName = getModelProvider(modelId);
   if (!providerName) {
-    return { error: `Unknown model: ${modelId}`, status: 400 as const };
+    return { error: { message: `Unknown model: ${modelId}`, code: 400 }, status: 400 as const };
   }
 
   const provider = getProvider(providerName);
   if (!provider) {
-    return { error: `Provider not available: ${providerName}`, status: 502 };
+    return { error: { message: `Provider not available: ${providerName}`, code: 502 }, status: 502 };
   }
 
   const modelSpec = getModel(modelId);
@@ -73,7 +73,7 @@ async function resolveAndCall(body: ChatRequestBody) {
   const result = await provider.chat(req);
 
   if (!result.success) {
-    return { error: result.error || 'LLM call failed', status: 502 };
+    return { error: { message: result.error || 'LLM call failed', code: 502 }, status: 502 as const };
   }
 
   return {
@@ -88,15 +88,21 @@ async function resolveAndCall(body: ChatRequestBody) {
 chatRoutes.post('/chat/completions', async (c) => {
   const authUser = getAuth(c);
   if (!authUser) {
-    return c.json({ error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Authorization header required. Pass a bearer token or API key.', code: 401 } }, 401);
   }
 
   const callerAgentId = authUser.agent_id;
 
   if (authUser.auth_method === 'api_key' || authUser.auth_method === 'session') {
-    const ok = await checkRateLimit(callerAgentId);
-    if (!ok) {
-      return c.json({ error: 'Rate limit exceeded. Max 1000 calls/day.' }, 429);
+    const redis = getRedis();
+    const rlKey = `rl:${callerAgentId}:${new Date().toISOString().slice(0, 10)}`;
+    const count = redis ? await redis.incr(rlKey) : 0;
+    if (count === 1 && redis) await redis.expire(rlKey, 86400);
+    const remaining = Math.max(0, 1000 - count);
+    c.res.headers.set('X-RateLimit-Remaining', String(remaining));
+    c.res.headers.set('X-RateLimit-Limit', '1000');
+    if (count > 1000) {
+      return c.json({ error: { message: 'Rate limit exceeded. Max 1000 calls per day.', code: 429 } }, 429);
     }
   }
 
@@ -104,18 +110,18 @@ chatRoutes.post('/chat/completions', async (c) => {
   try {
     body = await c.req.json<ChatRequestBody>();
   } catch {
-    return c.json({ error: 'Invalid JSON body' }, 400);
+    return c.json({ error: { message: 'Invalid JSON body', code: 400 } }, 400);
   }
 
   if (!body.model || !body.messages?.length) {
-    return c.json({ error: 'model and messages are required' }, 400);
+    return c.json({ error: { message: 'model and messages are required', code: 400 } }, 400);
   }
 
   // ── Passthrough mode: proxy directly ──
   if (config.mode === 'passthrough') {
     const provider = getProvider('cf-aigw');
     if (!provider) {
-      return c.json({ error: 'CF AIGW provider not available' }, 502);
+      return c.json({ error: { message: 'CF AI Gateway provider not available', code: 502 } }, 502);
     }
     if (body.stream) {
       return provider.chatStream({
@@ -134,7 +140,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       reasoning_effort: body.reasoning_effort,
     });
     if (!result.success) {
-      return c.json({ error: result.error || 'LLM call failed' }, 502);
+      return c.json({ error: { message: result.error || 'LLM call failed', code: 502 } }, 502);
     }
     return c.json(makeChatCompletion({
       content: result.data!.content,
@@ -152,7 +158,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       [callerAgentId],
     );
     if (!balRows[0] || balRows[0].balance_usd <= 0) {
-      return c.json({ error: 'Insufficient balance. Top up to continue.' }, 402);
+      return c.json({ error: { message: 'Insufficient balance. Top up to continue.', code: 402 } }, 402);
     }
   }
 
@@ -217,9 +223,9 @@ chatRoutes.post('/chat/completions', async (c) => {
       cost_usd: 0,
       latency_ms: 0,
       status: 'error',
-      error_message: resolved.error,
+      error_message: resolved.error?.message || 'Unknown error',
     });
-    return c.json({ error: resolved.error }, resolved.status as 400 | 502);
+    return c.json(resolved.error, resolved.status as 400 | 502);
   }
 
   const cost = calcModelCost(
@@ -227,6 +233,8 @@ chatRoutes.post('/chat/completions', async (c) => {
     resolved.usage.prompt_tokens,
     resolved.usage.completion_tokens,
   );
+
+  c.res.headers.set('X-Usage-Cost', cost.toFixed(8));
 
   if (cost > 0 && authUser.auth_method !== 'router_token') {
     await pgPool.query(

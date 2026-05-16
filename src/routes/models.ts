@@ -11,7 +11,21 @@ interface ModelEntry {
   object: string;
   created: number;
   owned_by: string;
-  pricing?: { prompt_tokens: number; completion_tokens: number };
+  context_length?: number;
+  capabilities?: {
+    supports_reasoning?: boolean;
+    supports_streaming?: boolean;
+    supports_function_calling?: boolean;
+    supports_json_mode?: boolean;
+    supports_vision?: boolean;
+  };
+  pricing?: {
+    prompt: string;
+    completion: string;
+    per_call?: string;
+    image?: string;
+  };
+  description?: string;
 }
 
 let cachedModels: { object: string; data: ModelEntry[] } | null = null;
@@ -42,10 +56,21 @@ modelRoutes.get('/models', async (c) => {
       object: 'model',
       created: 0,
       owned_by: m.litellm_provider || m.provider,
-      pricing: {
-        prompt_tokens: m.input_cost_per_token * 1000,
-        completion_tokens: m.output_cost_per_token * 1000,
+      context_length: m.max_input_tokens,
+      capabilities: {
+        supports_reasoning: m.supports_reasoning,
+        supports_streaming: m.supports_streaming,
+        supports_function_calling: m.supports_function_calling || m.supports_tools,
+        supports_json_mode: m.supports_json_mode,
+        supports_vision: m.supports_vision || false,
       },
+      pricing: {
+        prompt: (m.input_cost_per_token * 1e6).toFixed(4),
+        completion: (m.output_cost_per_token * 1e6).toFixed(4),
+        per_call: '0',
+        image: (m.supports_vision ? (m.input_cost_per_token * 1e6).toFixed(4) : '0'),
+      },
+      description: m.description,
     };
   });
 
@@ -84,13 +109,25 @@ modelRoutes.get('/models', async (c) => {
 modelRoutes.get('/models/:modelId', async (c) => {
   const modelId = c.req.param('modelId');
   const m = getModel(modelId);
-  if (!m) return c.json({ error: 'Model not found' }, 404);
+  if (!m) return c.json({ error: { message: `Model not found: ${modelId}`, code: 404 } }, 404);
 
   return c.json({
     id: modelId,
     object: 'model',
     created: 0,
     owned_by: m.litellm_provider || m.provider,
-    ...m,
+    context_length: m.max_input_tokens,
+    capabilities: {
+      supports_reasoning: m.supports_reasoning,
+      supports_streaming: m.supports_streaming,
+      supports_function_calling: m.supports_function_calling || m.supports_tools,
+      supports_json_mode: m.supports_json_mode,
+      supports_vision: m.supports_vision || false,
+    },
+    pricing: {
+      prompt: (m.input_cost_per_token * 1e6).toFixed(4),
+      completion: (m.output_cost_per_token * 1e6).toFixed(4),
+    },
+    description: m.description,
   });
 });
