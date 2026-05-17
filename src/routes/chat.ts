@@ -73,10 +73,23 @@ export function mapErrorCode(error: string, status: number): string {
   return 'server_error';
 }
 
+/** Resolve provider for a model ID, with passthrough fallback for OpenRouter models. */
+export function resolveProviderForModel(modelId: string): string | undefined {
+  const fromRegistry = getModelProvider(modelId);
+  if (fromRegistry) return fromRegistry;
+
+  // Passthrough: {org}/{model} patterns → OpenRouter (covers 1000+ models LiteLLM doesn't track)
+  if (modelId.includes('/') && !modelId.startsWith('openrouter/')) {
+    return 'openrouter';
+  }
+
+  return undefined;
+}
+
 async function resolveAndCall(body: ChatRequestBody) {
   const modelId = body.model;
 
-  const providerName = getModelProvider(modelId);
+  const providerName = resolveProviderForModel(modelId);
   if (!providerName) {
     return { error: { message: `Unknown model: ${modelId}`, code: 400 }, status: 400 as const };
   }
@@ -178,7 +191,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   if (isModelDisabled(body.model)) {
     return c.json({ error: { message: `Model is disabled: ${body.model}`, code: 403 } }, 403);
   }
-  const modelProvider = getModelProvider(body.model);
+  const modelProvider = resolveProviderForModel(body.model);
   if (modelProvider && isProviderDisabled(modelProvider)) {
     return c.json({ error: { message: `Provider is disabled: ${modelProvider}`, code: 403 } }, 403);
   }
@@ -232,7 +245,7 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   // Streaming path — bill based on max_tokens estimate
   if (body.stream) {
-    const providerName = getModelProvider(body.model);
+    const providerName = resolveProviderForModel(body.model);
     if (!providerName) {
       return c.json({ error: { message: `Unknown model: ${body.model}`, code: 400 } }, 400);
     }
