@@ -8,6 +8,8 @@ export interface ModelSpec {
   name: string;
   provider: string;
   litellm_provider?: string;
+  /** Human-readable display name (e.g. "DeepSeek: V4 Flash") */
+  display_name?: string;
   /** Upstream model ID to use when calling the provider. Defaults to the registry key. */
   upstream_model_id?: string;
   mode: string;
@@ -16,14 +18,31 @@ export interface ModelSpec {
   max_output_tokens: number;
   input_cost_per_token: number;
   output_cost_per_token: number;
+  /** Cache read cost per token (prompt caching) */
+  cache_read_input_token_cost?: number;
+  /** Cache write cost per token */
+  cache_creation_input_token_cost?: number;
   supports_reasoning: boolean;
   supports_streaming: boolean;
   supports_tools: boolean;
   supports_json_mode: boolean;
   supports_function_calling?: boolean;
   supports_vision?: boolean;
+  supports_prompt_caching?: boolean;
+  supports_web_search?: boolean;
+  supports_computer_use?: boolean;
+  supports_native_streaming?: boolean;
+  supports_parallel_function_calling?: boolean;
   description?: string;
   fallback_model?: string;
+  /** Epoch timestamp when model was added/created */
+  created?: number;
+  /** Input modalities: text, image, file, etc. */
+  input_modalities?: string[];
+  /** Output modalities */
+  output_modalities?: string[];
+  /** Tokenizer name */
+  tokenizer?: string;
 }
 
 interface DisabledRegistry {

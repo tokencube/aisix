@@ -11,6 +11,7 @@ interface ModelEntry {
   object: string;
   created: number;
   owned_by: string;
+  name?: string;
   context_length?: number;
   capabilities?: {
     supports_reasoning?: boolean;
@@ -19,12 +20,25 @@ interface ModelEntry {
     supports_json_mode?: boolean;
     supports_vision?: boolean;
   };
+  architecture?: {
+    modality: string;
+    input_modalities: string[];
+    output_modalities: string[];
+    tokenizer?: string;
+  };
   pricing?: {
     prompt: string;
     completion: string;
     per_call?: string;
     image?: string;
+    input_cache_read?: string;
+    input_cache_write?: string;
   };
+  top_provider?: {
+    context_length: number;
+    max_completion_tokens: number;
+  };
+  supported_parameters?: string[];
   description?: string;
 }
 
@@ -51,12 +65,31 @@ modelRoutes.get('/models', async (c) => {
   // Build model list from static registry
   const models: ModelEntry[] = modelIds.map((id) => {
     const m = registry[id]!;
+    const params: string[] = ['max_tokens', 'temperature', 'stop'];
+    if (m.supports_tools || m.supports_function_calling) {
+      params.push('tools', 'tool_choice');
+      if (m.supports_parallel_function_calling) params.push('parallel_tool_calls');
+    }
+    if (m.supports_json_mode) params.push('response_format');
+    if (m.supports_reasoning) params.push('reasoning', 'include_reasoning');
+    if (m.supports_streaming) params.push('stream');
+
+    const promptPrice = m.input_cost_per_token || 0;
+    const compPrice = m.output_cost_per_token || 0;
+
     return {
       id,
       object: 'model',
-      created: 0,
+      created: m.created || 0,
       owned_by: m.litellm_provider || m.provider,
+      name: m.display_name || id,
       context_length: m.max_input_tokens,
+      architecture: {
+        modality: `${(m.input_modalities || ['text']).join('+')}->${(m.output_modalities || ['text']).join('+')}`,
+        input_modalities: m.input_modalities || ['text'],
+        output_modalities: m.output_modalities || ['text'],
+        tokenizer: m.tokenizer,
+      },
       capabilities: {
         supports_reasoning: m.supports_reasoning,
         supports_streaming: m.supports_streaming,
@@ -65,11 +98,18 @@ modelRoutes.get('/models', async (c) => {
         supports_vision: m.supports_vision || false,
       },
       pricing: {
-        prompt: (m.input_cost_per_token * 1e6).toFixed(4),
-        completion: (m.output_cost_per_token * 1e6).toFixed(4),
+        prompt: promptPrice.toFixed(8),
+        completion: compPrice.toFixed(8),
         per_call: '0',
-        image: (m.supports_vision ? (m.input_cost_per_token * 1e6).toFixed(4) : '0'),
+        image: (m.supports_vision ? promptPrice.toFixed(8) : '0'),
+        ...(m.cache_read_input_token_cost ? { input_cache_read: m.cache_read_input_token_cost.toFixed(8) } : {}),
+        ...(m.cache_creation_input_token_cost ? { input_cache_write: m.cache_creation_input_token_cost.toFixed(8) } : {}),
       },
+      top_provider: {
+        context_length: m.max_input_tokens,
+        max_completion_tokens: m.max_output_tokens,
+      },
+      supported_parameters: params,
       description: m.description,
     };
   });
@@ -111,12 +151,31 @@ modelRoutes.get('/models/:modelId', async (c) => {
   const m = getModel(modelId);
   if (!m) return c.json({ error: { message: `Model not found: ${modelId}`, code: 404 } }, 404);
 
+  const params: string[] = ['max_tokens', 'temperature', 'stop'];
+  if (m.supports_tools || m.supports_function_calling) {
+    params.push('tools', 'tool_choice');
+    if (m.supports_parallel_function_calling) params.push('parallel_tool_calls');
+  }
+  if (m.supports_json_mode) params.push('response_format');
+  if (m.supports_reasoning) params.push('reasoning', 'include_reasoning');
+  if (m.supports_streaming) params.push('stream');
+
+  const promptPrice = m.input_cost_per_token || 0;
+  const compPrice = m.output_cost_per_token || 0;
+
   return c.json({
     id: modelId,
     object: 'model',
-    created: 0,
+    created: m.created || 0,
     owned_by: m.litellm_provider || m.provider,
+    name: m.display_name || modelId,
     context_length: m.max_input_tokens,
+    architecture: {
+      modality: `${(m.input_modalities || ['text']).join('+')}->${(m.output_modalities || ['text']).join('+')}`,
+      input_modalities: m.input_modalities || ['text'],
+      output_modalities: m.output_modalities || ['text'],
+      tokenizer: m.tokenizer,
+    },
     capabilities: {
       supports_reasoning: m.supports_reasoning,
       supports_streaming: m.supports_streaming,
@@ -125,9 +184,16 @@ modelRoutes.get('/models/:modelId', async (c) => {
       supports_vision: m.supports_vision || false,
     },
     pricing: {
-      prompt: (m.input_cost_per_token * 1e6).toFixed(4),
-      completion: (m.output_cost_per_token * 1e6).toFixed(4),
+      prompt: promptPrice.toFixed(8),
+      completion: compPrice.toFixed(8),
+      ...(m.cache_read_input_token_cost ? { input_cache_read: m.cache_read_input_token_cost.toFixed(8) } : {}),
+      ...(m.cache_creation_input_token_cost ? { input_cache_write: m.cache_creation_input_token_cost.toFixed(8) } : {}),
     },
+    top_provider: {
+      context_length: m.max_input_tokens,
+      max_completion_tokens: m.max_output_tokens,
+    },
+    supported_parameters: params,
     description: m.description,
   });
 });

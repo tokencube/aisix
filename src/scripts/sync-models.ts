@@ -41,20 +41,31 @@ interface ModelSpec {
   provider?: string;
   upstream_model_id?: string;
   litellm_provider?: string;
+  display_name?: string;
   mode: string;
   max_tokens: number;
   max_input_tokens: number;
   max_output_tokens: number;
   input_cost_per_token: number;
   output_cost_per_token: number;
+  cache_read_input_token_cost?: number;
+  cache_creation_input_token_cost?: number;
   supports_reasoning: boolean;
   supports_streaming: boolean;
   supports_tools: boolean;
   supports_json_mode: boolean;
   supports_function_calling?: boolean;
   supports_vision?: boolean;
+  supports_prompt_caching?: boolean;
+  supports_web_search?: boolean;
+  supports_computer_use?: boolean;
+  supports_native_streaming?: boolean;
+  supports_parallel_function_calling?: boolean;
   description?: string;
   fallback_model?: string;
+  input_modalities?: string[];
+  output_modalities?: string[];
+  tokenizer?: string;
 }
 
 // LiteLLM provider → our internal provider routing
@@ -62,6 +73,30 @@ const PROVIDER_MAP: Record<string, string> = {
   deepseek: 'cf-aigw',
   openrouter: 'openrouter',
 };
+
+function makeDisplayName(id: string, provider: string): string {
+  const parts = id.split('/');
+  if (parts.length >= 2) {
+    const org = parts[0]!;
+    const model = parts.slice(1).join('/');
+    const orgName = org.charAt(0).toUpperCase() + org.slice(1);
+    return `${orgName}: ${model}`;
+  }
+  // Single-segment IDs: capitalize provider nicely
+  const provName = provider.charAt(0).toUpperCase() + provider.slice(1);
+  return `${provName}: ${id}`;
+}
+
+function makeDescription(m: LiteLLMModel, provider: string): string | undefined {
+  const parts: string[] = [];
+  if (m.supports_vision) parts.push('Vision');
+  if (m.supports_reasoning) parts.push('Reasoning');
+  if (m.supports_function_calling || m.supports_tool_choice) parts.push('Tools');
+  if (m.supports_json_mode || m.supports_response_schema) parts.push('JSON mode');
+  const caps = parts.length > 0 ? `[${parts.join(', ')}]` : '';
+  const src = m.source ? ` Pricing: ${m.source}` : '';
+  return `${provider} model${caps ? ` ${caps}` : ''}${src}`.trim();
+}
 
 function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
   const mode = m.mode || 'chat';
@@ -71,8 +106,16 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
   const maxInput = m.max_input_tokens || m.max_tokens || 4096;
   const maxOutput = m.max_output_tokens || m.max_tokens || 4096;
 
+  // Build input/output modality lists
+  const inputMods: string[] = ['text'];
+  if (m.supports_vision) inputMods.push('image');
+  if (m.supports_computer_use) inputMods.push('file');
+  const outputMods: string[] = ['text'];
+  const modality = `${inputMods.join('+')}->${outputMods.join('+')}`;
+
   return {
     name: id,
+    display_name: makeDisplayName(id, m.litellm_provider || provider),
     litellm_provider: m.litellm_provider,
     mode: 'chat',
     max_tokens: maxInput,
@@ -80,14 +123,26 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
     max_output_tokens: maxOutput,
     input_cost_per_token: m.input_cost_per_token ?? 0,
     output_cost_per_token: m.output_cost_per_token ?? 0,
+    cache_read_input_token_cost: (m as any).cache_read_input_token_cost,
+    cache_creation_input_token_cost: (m as any).cache_creation_input_token_cost,
     supports_reasoning: m.supports_reasoning ?? false,
     supports_streaming: m.supports_native_streaming ?? m.supports_streaming ?? true,
     supports_tools: m.supports_tool_choice ?? m.supports_function_calling ?? false,
     supports_json_mode: m.supports_json_mode ?? m.supports_response_schema ?? false,
     supports_function_calling: m.supports_function_calling,
     supports_vision: m.supports_vision,
-    description: m.source ? `Source: ${m.source}` : undefined,
+    supports_prompt_caching: m.supports_prompt_caching,
+    supports_web_search: m.supports_web_search,
+    supports_computer_use: m.supports_computer_use,
+    supports_native_streaming: m.supports_native_streaming,
+    supports_parallel_function_calling: m.supports_parallel_function_calling,
+    description: makeDescription(m, m.litellm_provider || provider),
     provider,
+    input_modalities: inputMods,
+    output_modalities: outputMods,
+    tokenizer: m.litellm_provider === 'anthropic' ? 'Claude' :
+               m.litellm_provider === 'openai' ? 'GPT' :
+               m.litellm_provider === 'google' ? 'Gemini' : undefined,
   };
 }
 
