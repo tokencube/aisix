@@ -734,7 +734,7 @@ async function sendOtp(ev) {
   try {
     const r=await fetch('/v1/auth/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
     const d=await r.json();
-    if(r.ok){el.textContent=T.code_sent;el.className='msg ok';form.querySelector('.otp-group').style.display='block';}
+    if(r.ok){el.textContent=T.code_sent;el.className='msg ok';form.querySelector('.otp-group').style.display='block'; form.onsubmit=verifyOtp;}
     else {el.textContent=d.error?.message||'Failed';el.className='msg err';}
   } catch(e) {el.textContent=T.network_error;el.className='msg err';}
 }
@@ -748,7 +748,11 @@ async function verifyOtp(ev) {
   try {
     const r=await fetch('/v1/auth/otp/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,code})});
     const d=await r.json();
-    if(r.ok){el.textContent=tf('login_success',d.token?.slice(0,20)||'...');el.className='msg ok';}
+    if(r.ok){
+      localStorage.setItem('router-session', d.data.token);
+      el.textContent=tf('login_success',d.data.token?.slice(0,20)||'...');el.className='msg ok';
+      setTimeout(() => { closeModal(); loadBilling(); loadBalance(); }, 800);
+    }
     else {el.textContent=d.error?.message||'Verification failed';el.className='msg err';}
   } catch(e) {el.textContent=T.network_error;el.className='msg err';}
 }
@@ -900,9 +904,9 @@ function renderPage(lang: Lang, modelCount: number): string {
       <div style="margin-top:14px;font-size:12px;color:var(--text-dim)">${t(lang, 'otp_hint')}</div>
     </div>
     <div id="tab-register" style="display:none">
-      <form onsubmit="verifyOtp(event)">
+      <form onsubmit="sendOtp(event)">
         <div class="form-group"><label>${t(lang, 'label_email')}</label><input name="email" type="email" placeholder="${t(lang, 'email_placeholder')}" required></div>
-        <div class="form-group otp-group"><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6" required></div>
+        <div class="form-group otp-group" style="display:none"><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6" required></div>
         <button type="submit">${t(lang, 'register_signin')}</button>
         <div class="msg"></div>
       </form>

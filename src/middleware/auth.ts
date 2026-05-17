@@ -28,6 +28,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
   const apiKeyRaw = xApiKey || (auth.startsWith('Bearer ') ? auth.slice(7) : '');
 
   if (apiKeyRaw) {
+    // Try API key lookup first
     const keyHash = sha256hex(apiKeyRaw);
     try {
       const { rows } = await pgPool.query<{ agent_id: string; revoked_at: string | null }>(
@@ -37,7 +38,6 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
       if (rows.length > 0) {
         const row = rows[0]!;
         if (!row.revoked_at) {
-          // Update last_used_at
           await pgPool.query(
             'UPDATE api_keys SET last_used_at = NOW() WHERE key_hash = $1',
             [keyHash],
@@ -52,6 +52,32 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
         }
       }
     } catch {}
+
+    // Try session token format (agentId.timestamp.signature) — used by homepage JS
+    const parts = apiKeyRaw.split('.');
+    if (parts.length === 3 && parts[0]!.startsWith('u_')) {
+      const agentId = parts[0]!;
+      const ts = parts[1]!;
+      const sig = parts[2]!;
+      const expected = sha256hex(`${config.sessionHmacSecret}:${agentId}:${ts}`).slice(0, 32);
+      if (sig === expected) {
+        const age = Date.now() - parseInt(ts, 10);
+        if (age < 7 * 24 * 60 * 60 * 1000) {
+          try {
+            const { rows } = await pgPool.query<{ email: string }>(
+              'SELECT email FROM users WHERE agent_id = $1',
+              [agentId],
+            );
+            c.set('auth', {
+              agent_id: agentId,
+              email: rows[0]?.email || '',
+              auth_method: 'session',
+            } as AuthUser);
+            return next();
+          } catch {}
+        }
+      }
+    }
   }
 
   // 3. Session token (cookie-based auth)
