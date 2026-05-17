@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { getModelRegistry } from '../lib/model-registry.js';
-import { Lang, T, t, tCall, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS } from './home_shared.js';
+import { Lang, T, t, tCall, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderRichFooter } from './home_shared.js';
 
 export const rankingsPageRoutes = new Hono();
 
@@ -90,7 +90,7 @@ ${renderAuthModal(lang)}
 
 </div>
 
-<footer><p>${tCall(lang, 'footer', modelCount)}</p></footer>
+${renderRichFooter(lang, modelCount)}
 <script>${renderSharedJS(lang)}${renderRankingsJS(lang)}</script></body></html>`;
 }
 

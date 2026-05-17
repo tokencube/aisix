@@ -313,7 +313,37 @@ button:hover { background:var(--accent-hover); }
 a { color:var(--text); text-decoration:underline; text-underline-offset:2px; }
 a:hover { color:var(--accent-hover); }
 
-footer { text-align:center; padding:24px; color:var(--text-faint); font-size:12px; border-top:1px solid var(--border); margin-top:48px; }
+.hero-cta { display:flex; gap:10px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
+	.hero-cta .btn { padding:10px 22px; font-size:14px; font-weight:600; border-radius:var(--radius); cursor:pointer; text-decoration:none; transition:all 0.15s; display:inline-flex; align-items:center; gap:6px; }
+	.hero-cta .btn-primary { background:var(--accent); color:#fff; border:1px solid var(--accent); }
+	.hero-cta .btn-primary:hover { background:var(--accent-hover); }
+	.hero-cta .btn-outline { background:var(--surface); color:var(--text); border:1px solid var(--border); }
+	.hero-cta .btn-outline:hover { background:#f5f5f5; border-color:#ccc; }
+
+	.stats-bar { display:flex; gap:0; justify-content:center; max-width:720px; margin:0 auto 0 auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); }
+	.stats-bar .stat-item { flex:1; padding:16px 12px; text-align:center; border-right:1px solid var(--border); }
+	.stats-bar .stat-item:last-child { border-right:0; }
+	.stats-bar .stat-number { font-size:20px; font-weight:700; color:var(--text); letter-spacing:-0.3px; }
+	.stats-bar .stat-desc { font-size:11px; color:var(--text-faint); margin-top:2px; text-transform:uppercase; letter-spacing:0.3px; }
+	@media (max-width:640px) { .stats-bar { flex-wrap:wrap; } .stats-bar .stat-item { flex:1 1 50%; border-bottom:1px solid var(--border); } .stats-bar .stat-item:nth-child(3) { border-bottom:0; } .stats-bar .stat-item:nth-child(4) { border-bottom:0; } }
+
+	.provider-wall { max-width:800px; margin:24px auto 0 auto; text-align:center; }
+	.provider-wall span { display:inline-block; padding:4px 12px; margin:3px; background:var(--surface); border:1px solid var(--border); border-radius:4px; font-size:12px; color:var(--text-dim); }
+
+	footer { border-top:1px solid var(--border); margin-top:48px; padding:40px 24px 24px; background:var(--surface); }
+	.footer-grid { max-width:1120px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); gap:32px; }
+	@media (max-width:768px) { .footer-grid { grid-template-columns:repeat(2,1fr); } }
+	@media (max-width:480px) { .footer-grid { grid-template-columns:1fr; } }
+	.footer-col h4 { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:12px; color:var(--text); }
+	.footer-col a { display:block; font-size:13px; color:var(--text-dim); text-decoration:none; margin-bottom:6px; transition:color 0.15s; }
+	.footer-col a:hover { color:var(--text); }
+	.footer-bottom { max-width:1120px; margin:24px auto 0; padding-top:16px; border-top:1px solid var(--border); text-align:center; color:var(--text-faint); font-size:12px; }
+
+	.copy-btn { position:absolute; top:6px; right:6px; padding:2px 8px; font-size:10px; background:var(--surface); border:1px solid var(--border); border-radius:3px; cursor:pointer; color:var(--text-faint); opacity:0; transition:opacity 0.15s; }
+	tr:hover .copy-btn { opacity:1; }
+	.copy-btn:hover { background:#f5f5f5; color:var(--text); }
+
+	footer-legacy { text-align:center; padding:24px; color:var(--text-faint); font-size:12px; border-top:1px solid var(--border); margin-top:48px; }
 .empty { text-align:center; padding:32px 16px; color:var(--text-faint); font-size:13px; }
 .rank-bar { display:inline-block; height:8px; border-radius:4px; background:var(--accent); vertical-align:middle; margin-right:6px; }
 
@@ -487,4 +517,23 @@ async function loadModels() {
   } catch {}
 }
 `;
+}
+
+// Rich footer shared across all pages
+export function renderRichFooter(lang: Lang, modelCount: number): string {
+  const fp = lang === 'zh' ? '产品' : 'Product';
+  const fa = lang === 'zh' ? 'API' : 'API';
+  const fc = lang === 'zh' ? '关于' : 'About';
+  const fl = lang === 'zh' ? '法律' : 'Legal';
+  const end = tCall(lang, 'footer', modelCount);
+  return /* html */ `
+<footer>
+  <div class="footer-grid">
+    <div class="footer-col"><h4>${fp}</h4><a href="/">${t(lang, 'nav_models')}</a><a href="/playground">${t(lang, 'nav_playground')}</a><a href="/rankings">${t(lang, 'nav_rankings')}</a><a href="/billing">${t(lang, 'nav_billing')}</a></div>
+    <div class="footer-col"><h4>${fa}</h4><a href="/docs">${t(lang, 'nav_docs')}</a><a href="/v1/models">GET /v1/models</a><a href="/v1/me">GET /v1/me</a><a href="/v1/apikeys">GET /v1/apikeys</a></div>
+    <div class="footer-col"><h4>${fc}</h4><a href="https://github.com/tokencube/zero" target="_blank">GitHub</a><a href="mailto:zero@zmail.bot">zero@zmail.bot</a></div>
+    <div class="footer-col"><h4>${fl}</h4><a href="https://zmail.bot" target="_blank">zmail.bot</a></div>
+  </div>
+  <div class="footer-bottom">${end}</div>
+</footer>`;
 }

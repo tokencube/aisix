@@ -1,8 +1,14 @@
 import { Hono } from 'hono';
 import { getModelRegistry } from '../lib/model-registry.js';
-import { Lang, T, t, tCall, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderModelDataJS } from './home_shared.js';
+import { Lang, T, t, tCall, POPULAR_MODELS, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderModelDataJS, renderRichFooter } from './home_shared.js';
 
 export const homeRoutes = new Hono();
+
+// Top providers for the provider wall
+const TOP_PROVIDERS = [
+  'DeepSeek', 'Anthropic', 'OpenAI', 'Google', 'Meta', 'Mistral', 'Moonshot',
+  'Qwen', 'xAI', 'Cohere', 'AI21', 'Nous', '01.AI',
+];
 
 function renderHomeJS(lang: Lang): string {
   const jsT: Record<string, string> = {
@@ -11,6 +17,8 @@ function renderHomeJS(lang: Lang): string {
     badge_reasoning: t(lang, 'badge_reasoning'),
     badge_vision: t(lang, 'badge_vision'),
     badge_tools: t(lang, 'badge_tools'),
+    copied: lang === 'zh' ? '已复制' : 'Copied',
+    copy: 'Copy',
   };
   return /* js */ `
 // ── Model Table ──
@@ -23,7 +31,6 @@ function initTable() {
   document.getElementById('page-size-sel').addEventListener('change', function(e) {
     pageSize = parseInt(e.target.value); currentPage = 1; renderTablePage();
   });
-  // trigger initial render once models are loaded
   if (modelsLoaded) filterTable();
 }
 
@@ -51,6 +58,13 @@ function filterTable() {
   renderTablePage();
 }
 
+function copyModelId(id) {
+  navigator.clipboard.writeText(id).then(function() {
+    var btn = document.getElementById('copy-' + id.replace(/[^a-zA-Z0-9-]/g,'_'));
+    if (btn) { btn.textContent = '${jsT.copied}'; setTimeout(function() { btn.textContent = '${jsT.copy}'; }, 1500); }
+  }).catch(function() {});
+}
+
 function renderTablePage() {
   var total = tableFilteredIds.length;
   var pages = Math.ceil(total / pageSize) || 1;
@@ -67,7 +81,8 @@ function renderTablePage() {
     if (m.supports_tools) caps.push('<span class="badge badge-tools">' + T.badge_tools + '</span>');
     var promptCost = (m.input_cost_per_token * 1e6).toFixed(2);
     var compCost = (m.output_cost_per_token * 1e6).toFixed(2);
-    return '<tr><td><span class="model-name">' + id + '</span></td>'
+    var safeId = id.replace(/[^a-zA-Z0-9-]/g, '_');
+    return '<tr><td style="position:relative"><span class="model-name">' + id + '</span><button class="copy-btn" id="copy-' + safeId + '" onclick="copyModelId(\\'' + id + '\\')">Copy</button></td>'
       + '<td>' + (m.provider || '-') + '</td>'
       + '<td>' + (m.max_input_tokens ? m.max_input_tokens.toLocaleString() : '-') + '</td>'
       + '<td>$' + promptCost + '/$' + compCost + '</td>'
@@ -111,16 +126,55 @@ document.addEventListener('DOMContentLoaded', function() {
 `;
 }
 
-function renderHomePage(lang: Lang, modelCount: number): string {
+function renderRichFooter(lang: Lang, modelCount: number): string {
+  const fp = lang === 'zh' ? '产品' : 'Product';
+  const fa = lang === 'zh' ? 'API' : 'API';
+  const fc = lang === 'zh' ? '关于' : 'About';
+  const fl = lang === 'zh' ? '法律' : 'Legal';
+  const end = tCall(lang, 'footer', modelCount);
+  return /* html */ `
+<footer>
+  <div class="footer-grid">
+    <div class="footer-col"><h4>${fp}</h4><a href="/">${t(lang, 'nav_models')}</a><a href="/playground">${t(lang, 'nav_playground')}</a><a href="/rankings">${t(lang, 'nav_rankings')}</a><a href="/billing">${t(lang, 'nav_billing')}</a></div>
+    <div class="footer-col"><h4>${fa}</h4><a href="/docs">${t(lang, 'nav_docs')}</a><a href="/v1/models">GET /v1/models</a><a href="/v1/me">GET /v1/me</a><a href="/v1/apikeys">GET /v1/apikeys</a></div>
+    <div class="footer-col"><h4>${fc}</h4><a href="https://github.com/tokencube/zero" target="_blank">GitHub</a><a href="mailto:zero@zmail.bot">zero@zmail.bot</a></div>
+    <div class="footer-col"><h4>${fl}</h4><a href="https://zmail.bot" target="_blank">zmail.bot</a></div>
+  </div>
+  <div class="footer-bottom">${end}</div>
+</footer>`;
+}
+
+function renderHomePage(lang: Lang, modelCount: number, providerCount: number): string {
+  const heroCtaStart = lang === 'zh' ? '免费开始' : 'Get Started Free';
+  const heroCtaModels = lang === 'zh' ? '浏览模型' : 'Explore Models';
+  const ctxLabel = lang === 'zh' ? '最大上下文' : 'Max Context';
+  const freeLabel = lang === 'zh' ? '免费模型' : 'Free Models';
+
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
 ${renderAuthModal(lang)}
 
 <div class="hero">
   <h1>${t(lang, 'hero_title')}</h1>
   <p>${tCall(lang, 'hero_desc', modelCount)}</p>
+  <div class="hero-cta">
+    <a href="/playground" class="btn btn-primary">${heroCtaStart}</a>
+    <a href="#models-section" class="btn btn-outline">${heroCtaModels}</a>
+  </div>
 </div>
 
 <div class="container">
+
+  <section>
+    <div class="stats-bar">
+      <div class="stat-item"><div class="stat-number">${modelCount.toLocaleString()}</div><div class="stat-desc">${lang === 'zh' ? '模型' : 'Models'}</div></div>
+      <div class="stat-item"><div class="stat-number">${providerCount}</div><div class="stat-desc">${lang === 'zh' ? '提供商' : 'Providers'}</div></div>
+      <div class="stat-item"><div class="stat-number">1M</div><div class="stat-desc">${ctxLabel}</div></div>
+      <div class="stat-item"><div class="stat-number">Free</div><div class="stat-desc">${freeLabel}</div></div>
+    </div>
+    <div class="provider-wall">
+      ${TOP_PROVIDERS.map(p => `<span>${p}</span>`).join('')}
+    </div>
+  </section>
 
   <section id="models-section">
     <h2>${t(lang, 'section_models')}</h2>
@@ -144,7 +198,7 @@ ${renderAuthModal(lang)}
 
 </div>
 
-<footer><p>${tCall(lang, 'footer', modelCount)}</p></footer>
+${renderRichFooter(lang, modelCount)}
 <script>${renderSharedJS(lang)}${renderModelDataJS()}${renderHomeJS(lang)}</script></body></html>`;
 }
 
@@ -152,5 +206,11 @@ homeRoutes.get('/', (c) => {
   const qLang = c.req.query('lang');
   const lang: Lang = qLang === 'en' ? 'en' : 'zh';
   const models = getModelRegistry();
-  return c.html(renderHomePage(lang, Object.keys(models).length));
+  const modelCount = Object.keys(models).length;
+  const providers = new Set<string>();
+  for (const m of Object.values(models)) {
+    const p = (m as any).owned_by || (m as any).provider || '';
+    if (p) providers.add(p);
+  }
+  return c.html(renderHomePage(lang, modelCount, providers.size));
 });
