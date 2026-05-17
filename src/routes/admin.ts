@@ -35,7 +35,7 @@ function writeModelsJson(data: Record<string, unknown>): void {
   reloadModelRegistry();
 }
 
-function generateVoucherCode(): string {
+export function generateVoucherCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
   for (let i = 0; i < 12; i++) {
@@ -53,7 +53,7 @@ function isAdmin(c: any): boolean {
   return false;
 }
 
-function issueSessionToken(agentId: string): string {
+export function issueSessionToken(agentId: string): string {
   const ts = Date.now().toString();
   const sig = sha256hex(`${config.sessionHmacSecret}:${agentId}:${ts}`).slice(0, 32);
   return `${agentId}.${ts}.${sig}`;

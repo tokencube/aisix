@@ -37,6 +37,7 @@ interface ModelEntry {
   top_provider?: {
     context_length: number;
     max_completion_tokens: number;
+    is_moderated: boolean;
   };
   per_request_limits?: { max_tokens?: number; max_prompt_tokens?: number } | null;
   supported_parameters?: string[];
@@ -109,6 +110,7 @@ modelRoutes.get('/models', async (c) => {
       top_provider: {
         context_length: m.max_input_tokens,
         max_completion_tokens: m.max_output_tokens,
+        is_moderated: false,
       },
       per_request_limits: null,
       supported_parameters: params,
@@ -153,7 +155,8 @@ modelRoutes.get('/models', async (c) => {
             top_provider: lm.top_provider ? {
               context_length: lm.top_provider.context_length || 4096,
               max_completion_tokens: lm.top_provider.max_completion_tokens || 4096,
-            } : { context_length: 4096, max_completion_tokens: 4096 },
+              is_moderated: lm.top_provider.is_moderated ?? false,
+            } : { context_length: 4096, max_completion_tokens: 4096, is_moderated: false },
             per_request_limits: lm.per_request_limits ?? null,
             supported_parameters: lm.supported_parameters,
           };
@@ -218,6 +221,7 @@ function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: s
     top_provider: {
       context_length: m.max_input_tokens,
       max_completion_tokens: m.max_output_tokens,
+      is_moderated: false,
     },
     per_request_limits: null,
     supported_parameters: params,
@@ -282,7 +286,8 @@ modelRoutes.get('/models/*', async (c) => {
             top_provider: lm.top_provider ? {
               context_length: lm.top_provider.context_length || 4096,
               max_completion_tokens: lm.top_provider.max_completion_tokens || 4096,
-            } : { context_length: 4096, max_completion_tokens: 4096 },
+              is_moderated: lm.top_provider.is_moderated ?? false,
+            } : { context_length: 4096, max_completion_tokens: 4096, is_moderated: false },
             per_request_limits: lm.per_request_limits ?? null,
             supported_parameters: lm.supported_parameters,
           });

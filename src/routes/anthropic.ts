@@ -18,11 +18,11 @@ interface AnthropicRequest {
 }
 
 /** Normalize Anthropic model version strings: claude-sonnet-4-6 ↔ claude-sonnet-4.6 */
-function normModel(name: string): string {
+export function normModel(name: string): string {
   return name.replace(/\.(\d+)$/, '-$1');
 }
 
-function resolveAnthropicModel(modelId: string): string | null {
+export function resolveAnthropicModel(modelId: string): string | null {
   const reg = getModelRegistry();
 
   // Direct match — but only if it has a configured provider
@@ -55,7 +55,7 @@ function resolveAnthropicModel(modelId: string): string | null {
   return candidates[0] || null;
 }
 
-function normalizeMessages(messages: AnthropicRequest['messages']): { role: string; content: string }[] {
+export function normalizeMessages(messages: AnthropicRequest['messages']): { role: string; content: string }[] {
   return messages.map((m) => {
     let content = '';
     if (typeof m.content === 'string') {
@@ -69,7 +69,7 @@ function normalizeMessages(messages: AnthropicRequest['messages']): { role: stri
   });
 }
 
-function makeAnthropicResponse(internalResult: {
+export function makeAnthropicResponse(internalResult: {
   content: string;
   model: string;
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };

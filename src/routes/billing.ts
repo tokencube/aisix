@@ -21,24 +21,24 @@ interface StripeSession {
 // ── Helpers: cents precision ────────────────────────────────
 
 /** Round to integer cents. All internal math uses BIGINT cents; never float. */
-function toCents(usd: number): number {
+export function toCents(usd: number): number {
   return Math.round(usd * 100);
 }
 
-function fromCents(cents: number | string): number {
+export function fromCents(cents: number | string): number {
   return Number(cents) / 100;
 }
 
 // ── Helpers: Stripe signature verification ──────────────────
 
-function hexFromBuf(buf: ArrayBuffer): string {
+export function hexFromBuf(buf: ArrayBuffer): string {
   const arr = new Uint8Array(buf);
   let out = '';
   for (const b of arr) out += b.toString(16).padStart(2, '0');
   return out;
 }
 
-async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
+export async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),
@@ -50,14 +50,14 @@ async function hmacSha256Hex(secret: string, payload: string): Promise<string> {
   return hexFromBuf(sig);
 }
 
-function timingSafeEqualHex(a: string, b: string): boolean {
+export function timingSafeEqualHex(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
 
-function parseStripeSignature(header: string): { t: number; v1: string[] } | null {
+export function parseStripeSignature(header: string): { t: number; v1: string[] } | null {
   let t: number | null = null;
   const v1: string[] = [];
   for (const part of header.split(',')) {
@@ -74,7 +74,7 @@ function parseStripeSignature(header: string): { t: number; v1: string[] } | nul
   return { t, v1 };
 }
 
-async function verifyStripeSignature(
+export async function verifyStripeSignature(
   body: string, headerValue: string, secret: string, toleranceSec = 300,
 ): Promise<boolean> {
   const parsed = parseStripeSignature(headerValue);

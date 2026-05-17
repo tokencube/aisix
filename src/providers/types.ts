@@ -50,6 +50,7 @@ export interface ModelInfo {
   top_provider?: {
     context_length?: number;
     max_completion_tokens?: number;
+    is_moderated?: boolean;
   };
   per_request_limits?: { max_tokens?: number; max_prompt_tokens?: number } | null;
   supported_parameters?: string[];
