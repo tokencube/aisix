@@ -494,18 +494,20 @@ billingRoutes.post('/voucher/create', async (c) => {
     return c.json({ error: { message: 'Authentication required', code: 401 } }, 401);
   }
 
-  // Admin-only: check if caller is the configured admin
-  const adminEmail = config.admin.email;
-  if (!adminEmail || !authUser.agent_id) {
-    return c.json({ error: { message: 'Admin access required', code: 403 } }, 403);
-  }
+  // Admin-only: router_token always passes; session/api_key must match admin email
+  if (authUser.auth_method !== 'router_token') {
+    const adminEmail = config.admin.email;
+    if (!adminEmail) {
+      return c.json({ error: { message: 'Admin access required', code: 403 } }, 403);
+    }
 
-  const { rows: adminRows } = await pgPool.query<{ agent_id: string }>(
-    'SELECT agent_id FROM users WHERE email = $1 AND agent_id = $2',
-    [adminEmail, authUser.agent_id],
-  );
-  if (!adminRows[0]) {
-    return c.json({ error: { message: 'Admin access required', code: 403 } }, 403);
+    const { rows: adminRows } = await pgPool.query<{ agent_id: string }>(
+      'SELECT agent_id FROM users WHERE email = $1 AND agent_id = $2',
+      [adminEmail, authUser.agent_id],
+    );
+    if (!adminRows[0]) {
+      return c.json({ error: { message: 'Admin access required', code: 403 } }, 403);
+    }
   }
 
   let body: { amount_usd: number; max_uses?: number; expires_days?: number; prefix?: string };
