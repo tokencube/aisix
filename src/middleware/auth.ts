@@ -46,6 +46,16 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
             [keyHash],
           ).catch(() => {});
 
+          // Auto-label API key on first use via X-Title header (OpenRouter compat)
+          const xTitle = c.req.header('X-Title');
+          if (xTitle) {
+            const label = xTitle.trim().slice(0, 200);
+            await pgPool.query(
+              'UPDATE api_keys SET label = $2 WHERE key_hash = $1 AND (label IS NULL OR label = \'\')',
+              [keyHash, label],
+            ).catch(() => {});
+          }
+
           c.set('auth', {
             agent_id: row.agent_id,
             email: '',
