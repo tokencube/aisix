@@ -95,6 +95,14 @@ export async function runMigrations() {
     WHERE balance_cents = 0 AND balance_usd > 0
   `).catch(() => {});
 
+  // ── Admin activation gate ────────────────────────────────
+  await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS activated BOOLEAN NOT NULL DEFAULT FALSE`);
+  // Existing users (before activation gate) are auto-activated
+  await pgPool.query(`
+    UPDATE users SET activated = TRUE
+    WHERE activated = FALSE AND password_hash IS NOT NULL
+  `).catch(() => {});
+
   // ── Transactions ledger (immutable, append-only audit trail) ──
   await pgPool.query(`
     CREATE TABLE IF NOT EXISTS transactions (

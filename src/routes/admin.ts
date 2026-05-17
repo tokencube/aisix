@@ -220,3 +220,100 @@ adminRoutes.get('/admin/providers', async (c) => {
     return c.json({ error: { message: 'Failed to list providers', code: 500 } }, 500);
   }
 });
+
+// ── User activation management ─────────────────────────────
+
+// GET /v1/admin/users/pending — list non-activated users
+adminRoutes.get('/admin/users/pending', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  try {
+    const { rows } = await pgPool.query<{
+      agent_id: string; email: string; created_at: string; balance_cents: string;
+    }>(
+      'SELECT agent_id, email, created_at, balance_cents FROM users WHERE activated = FALSE AND password_hash IS NOT NULL ORDER BY created_at DESC',
+    );
+    return c.json({ success: true, data: rows });
+  } catch (err) {
+    logger.error(`pending users list failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to list pending users', code: 500 } }, 500);
+  }
+});
+
+// POST /v1/admin/users/activate — activate users by agent_id
+adminRoutes.post('/admin/users/activate', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  let body: { agent_ids?: string[] };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+  if (!body.agent_ids?.length) {
+    return c.json({ error: { message: 'agent_ids array is required', code: 400 } }, 400);
+  }
+
+  try {
+    const activated: string[] = [];
+    const notFound: string[] = [];
+    for (const id of body.agent_ids) {
+      const { rowCount } = await pgPool.query(
+        'UPDATE users SET activated = TRUE WHERE agent_id = $1 AND activated = FALSE',
+        [id],
+      );
+      if (rowCount && rowCount > 0) {
+        activated.push(id);
+      } else {
+        notFound.push(id);
+      }
+    }
+    logger.info(`admin: activated ${activated.length} users: ${activated.join(', ')}${notFound.length ? ` (${notFound.length} not found/already active)` : ''}`);
+    return c.json({ success: true, data: { activated, notFound } });
+  } catch (err) {
+    logger.error(`user activation failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to activate users', code: 500 } }, 500);
+  }
+});
+
+// POST /v1/admin/users/reject — delete non-activated users
+adminRoutes.post('/admin/users/reject', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  let body: { agent_ids?: string[] };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+  if (!body.agent_ids?.length) {
+    return c.json({ error: { message: 'agent_ids array is required', code: 400 } }, 400);
+  }
+
+  try {
+    const rejected: string[] = [];
+    const notFound: string[] = [];
+    for (const id of body.agent_ids) {
+      const { rowCount } = await pgPool.query(
+        'DELETE FROM users WHERE agent_id = $1 AND activated = FALSE',
+        [id],
+      );
+      if (rowCount && rowCount > 0) {
+        rejected.push(id);
+      } else {
+        notFound.push(id);
+      }
+    }
+    logger.info(`admin: rejected ${rejected.length} users: ${rejected.join(', ')}${notFound.length ? ` (${notFound.length} not found/already active)` : ''}`);
+    return c.json({ success: true, data: { rejected, notFound } });
+  } catch (err) {
+    logger.error(`user rejection failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to reject users', code: 500 } }, 500);
+  }
+});

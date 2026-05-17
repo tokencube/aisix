@@ -70,8 +70,8 @@ authRoutes.post('/auth/register', async (c) => {
     // Insert or update (for OTP-only users setting first password)
     if (isNewUser) {
       await pgPool.query(
-        `INSERT INTO users (agent_id, email, password_hash, balance_usd, balance_cents)
-         VALUES ($1, $2, $3, $4, $5)`,
+        `INSERT INTO users (agent_id, email, password_hash, balance_usd, balance_cents, activated)
+         VALUES ($1, $2, $3, $4, $5, FALSE)`,
         [agentId, email, passwordHash, welcomeCents / 100, welcomeCents],
       );
     } else {
@@ -123,14 +123,18 @@ authRoutes.post('/auth/login', async (c) => {
   const agentId = deriveAgentId(email);
 
   try {
-    const { rows } = await pgPool.query<{ password_hash: string | null }>(
-      'SELECT password_hash FROM users WHERE agent_id = $1',
+    const { rows } = await pgPool.query<{ password_hash: string | null; activated: boolean }>(
+      'SELECT password_hash, activated FROM users WHERE agent_id = $1',
       [agentId],
     );
 
     const storedHash = rows[0]?.password_hash;
     if (!storedHash) {
       return c.json({ error: { message: 'Invalid email or password', code: 401 } }, 401);
+    }
+
+    if (!rows[0]!.activated) {
+      return c.json({ error: { message: 'Account pending activation. Contact admin.', code: 403 } }, 403);
     }
 
     const valid = await verifyPassword(password, storedHash);

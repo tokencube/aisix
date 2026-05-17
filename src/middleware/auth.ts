@@ -38,6 +38,9 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
       if (rows.length > 0) {
         const row = rows[0]!;
         if (!row.revoked_at) {
+          if (!(await checkActivated(row.agent_id))) {
+            return c.json({ error: { message: 'Account pending activation. Contact admin.', code: 403 } }, 403);
+          }
           await pgPool.query(
             'UPDATE api_keys SET last_used_at = NOW() WHERE key_hash = $1',
             [keyHash],
@@ -64,10 +67,13 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
         const age = Date.now() - parseInt(ts, 10);
         if (age < 7 * 24 * 60 * 60 * 1000) {
           try {
-            const { rows } = await pgPool.query<{ email: string }>(
-              'SELECT email FROM users WHERE agent_id = $1',
+            const { rows } = await pgPool.query<{ email: string; activated: boolean }>(
+              'SELECT email, activated FROM users WHERE agent_id = $1',
               [agentId],
             );
+            if (rows[0] && !rows[0].activated) {
+              return c.json({ error: { message: 'Account pending activation. Contact admin.', code: 403 } }, 403);
+            }
             c.set('auth', {
               agent_id: agentId,
               email: rows[0]?.email || '',
@@ -95,10 +101,13 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
         const age = Date.now() - parseInt(ts, 10);
         if (age < 7 * 24 * 60 * 60 * 1000) { // 7 day TTL
           try {
-            const { rows } = await pgPool.query<{ email: string }>(
-              'SELECT email FROM users WHERE agent_id = $1',
+            const { rows } = await pgPool.query<{ email: string; activated: boolean }>(
+              'SELECT email, activated FROM users WHERE agent_id = $1',
               [agentId],
             );
+            if (rows[0] && !rows[0].activated) {
+              return c.json({ error: { message: 'Account pending activation. Contact admin.', code: 403 } }, 403);
+            }
             c.set('auth', {
               agent_id: agentId,
               email: rows[0]?.email || '',
@@ -116,6 +125,18 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
 
 export function getAuth(c: Context): AuthUser | null {
   return c.get('auth') || null;
+}
+
+async function checkActivated(agentId: string): Promise<boolean> {
+  try {
+    const { rows } = await pgPool.query<{ activated: boolean }>(
+      'SELECT activated FROM users WHERE agent_id = $1',
+      [agentId],
+    );
+    return rows[0]?.activated ?? true;
+  } catch {
+    return true;
+  }
 }
 
 function parseCookies(header: string): Record<string, string> {
