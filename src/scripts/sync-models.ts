@@ -67,7 +67,7 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
   const mode = m.mode || 'chat';
   if (mode !== 'chat') return null;
 
-  const provider = PROVIDER_MAP[m.litellm_provider] || undefined;
+  const provider = PROVIDER_MAP[m.litellm_provider] || 'cf-aigw';
   const maxInput = m.max_input_tokens || m.max_tokens || 4096;
   const maxOutput = m.max_output_tokens || m.max_tokens || 4096;
 
@@ -87,8 +87,7 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
     supports_function_calling: m.supports_function_calling,
     supports_vision: m.supports_vision,
     description: m.source ? `Source: ${m.source}` : undefined,
-    // Only set provider if we can actually route to it
-    ...(provider ? { provider } : {}),
+    provider,
   };
 }
 
