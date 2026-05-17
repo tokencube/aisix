@@ -170,9 +170,9 @@ async function main() {
       max_uses: 1,
     }, ADMIN_TOKEN);
 
-    if (status === 200 && data.success) {
-      user.voucherCode = voucherCode;
-      addLog(`  ✓ Voucher ${voucherCode} ($1 USD) for ${user.email}`);
+    if (status === 200 && data.code) {
+      user.voucherCode = data.code; // use server-generated code
+      addLog(`  ✓ Voucher ${data.code} ($1 USD) for ${user.email}`);
     } else {
       addLog(`  ✗ Voucher creation failed for ${user.email}: ${status} ${JSON.stringify(data)}`);
     }
