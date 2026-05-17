@@ -97,6 +97,35 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     bill_error_rate: '错误率',
     bill_loading: '正在加载计费数据...',
     bill_need_login: '登录后查看计费信息。',
+    section_apikeys: '我的 API 密钥',
+    apikey_create_btn: '创建新密钥',
+    apikey_create_label: '标签',
+    apikey_create_label_placeholder: '默认',
+    apikey_creating: '创建中...',
+    apikey_no_keys: '尚未创建任何 API 密钥。',
+    apikey_revoke_btn: '撤销',
+    apikey_revoke_confirm: '确定要撤销此密钥吗？',
+    apikey_revoking: '撤销中...',
+    apikey_created_title: '密钥已创建',
+    apikey_created_note: '请保存此密钥 — 它只显示一次。',
+    apikey_copy_key: '复制密钥',
+    apikey_key_label: '标签',
+    apikey_key_created: '创建时间',
+    apikey_key_last_used: '最后使用',
+    apikey_key_scopes: '权限范围',
+    section_logs: 'LLM 调用日志',
+    log_no_data: '暂无调用记录。向 /v1/chat/completions 发送请求后可在此查看。',
+    log_th_time: '时间',
+    log_th_model: '模型',
+    log_th_tokens: 'Token',
+    log_th_cost: '费用',
+    log_th_latency: '延迟',
+    log_th_status: '状态',
+    log_status_success: '成功',
+    log_status_error: '错误',
+    hero_cta_get_api: '获得 API',
+    sign_out: '退出',
+    logged_in_as: '已登录：',
   },
   en: {
     title: 'ZeroRouter — AI Model Gateway',
@@ -192,6 +221,35 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     bill_error_rate: 'Error Rate',
     bill_loading: 'Loading billing data...',
     bill_need_login: 'Sign in to view billing information.',
+    section_apikeys: 'My API Keys',
+    apikey_create_btn: 'Create New Key',
+    apikey_create_label: 'Label',
+    apikey_create_label_placeholder: 'default',
+    apikey_creating: 'Creating...',
+    apikey_no_keys: 'No API keys created yet.',
+    apikey_revoke_btn: 'Revoke',
+    apikey_revoke_confirm: 'Are you sure you want to revoke this key?',
+    apikey_revoking: 'Revoking...',
+    apikey_created_title: 'Key Created',
+    apikey_created_note: 'Save this key now — it will only be shown once.',
+    apikey_copy_key: 'Copy Key',
+    apikey_key_label: 'Label',
+    apikey_key_created: 'Created',
+    apikey_key_last_used: 'Last Used',
+    apikey_key_scopes: 'Scopes',
+    section_logs: 'LLM Call Logs',
+    log_no_data: 'No calls yet. Make requests to /v1/chat/completions to see logs here.',
+    log_th_time: 'Time',
+    log_th_model: 'Model',
+    log_th_tokens: 'Tokens',
+    log_th_cost: 'Cost',
+    log_th_latency: 'Latency',
+    log_th_status: 'Status',
+    log_status_success: 'success',
+    log_status_error: 'error',
+    hero_cta_get_api: 'Get API',
+    sign_out: 'Sign Out',
+    logged_in_as: 'Signed in as:',
   },
 };
 
@@ -247,7 +305,11 @@ nav .btn-sm.primary { background:var(--accent); color:#fff; border-color:var(--a
 nav .btn-sm.primary:hover { background:var(--accent-hover); }
 nav .lang-btn { padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text-dim); transition:all 0.15s; }
 nav .lang-btn:hover { background:#f5f5f5; color:var(--text); }
-@media (max-width:640px) { nav .nav-links { display:none; } }
+nav .hamburger { display:none; width:36px; height:36px; padding:6px; border:none; background:none; cursor:pointer; border-radius:var(--radius); color:var(--text); align-items:center; justify-content:center; }
+nav .hamburger:hover { background:#f5f5f5; }
+nav .nav-links.mobile-open { display:flex; flex-direction:column; position:absolute; top:var(--nav-h); left:0; right:0; background:var(--surface); border-bottom:1px solid var(--border); padding:8px 24px; gap:0; box-shadow:0 8px 24px rgba(0,0,0,0.08); }
+nav .nav-links.mobile-open a { padding:10px 12px; }
+@media (max-width:640px) { nav .nav-links { display:none; } nav .hamburger { display:flex; } nav .nav-actions .btn-sm { font-size:11px; padding:5px 10px; } }
 
 .container { max-width:1120px; margin:0 auto; padding:24px; }
 section { margin-bottom:56px; }
@@ -371,6 +433,50 @@ a:hover { color:var(--accent-hover); }
 .billing-chart { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
 .billing-chart h3 { font-size:13px; font-weight:500; color:var(--text-dim); margin-bottom:8px; }
 .billing-chart svg { width:100%; height:auto; display:block; }
+
+.user-bar { display:none; padding:8px 16px; font-size:12px; color:var(--text-dim); background:#f5f5f5; border-radius:var(--radius); margin-bottom:16px; align-items:center; justify-content:space-between; }
+.user-bar.visible { display:flex; }
+.user-bar .user-email { font-weight:500; color:var(--text); }
+.user-bar .signout-btn { padding:4px 10px; font-size:11px; background:none; border:1px solid var(--border); border-radius:4px; cursor:pointer; color:var(--text-dim); }
+.user-bar .signout-btn:hover { background:var(--surface); color:var(--text); }
+
+.apikey-list { display:flex; flex-direction:column; gap:8px; }
+.apikey-card { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); gap:12px; flex-wrap:wrap; }
+.apikey-card .key-info { flex:1; min-width:0; }
+.apikey-card .key-info .key-prefix { font-family:'SF Mono','Fira Code',monospace; font-size:13px; font-weight:600; color:var(--text); }
+.apikey-card .key-info .key-meta { font-size:11px; color:var(--text-faint); margin-top:2px; }
+.apikey-card .key-actions { display:flex; gap:6px; }
+.apikey-card .key-actions button { padding:4px 10px; font-size:11px; }
+.apikey-card .key-actions .btn-revoke { background:none; border:1px solid var(--red); color:var(--red); }
+.apikey-card .key-actions .btn-revoke:hover { background:var(--red); color:#fff; }
+
+.apikey-create { display:flex; gap:8px; margin-bottom:16px; align-items:end; flex-wrap:wrap; }
+.apikey-create .form-group { margin-bottom:0; flex:1; min-width:140px; }
+.apikey-create .form-group input { padding:7px 10px; font-size:13px; }
+.apikey-create button { padding:7px 16px; font-size:13px; white-space:nowrap; }
+
+.apikey-reveal { margin-top:12px; padding:14px 16px; background:#ecfdf3; border:1px solid #0c8c3a; border-radius:var(--radius); }
+.apikey-reveal .reveal-title { font-size:13px; font-weight:600; color:#0c8c3a; margin-bottom:6px; }
+.apikey-reveal .reveal-key { font-family:'SF Mono','Fira Code',monospace; font-size:14px; word-break:break-all; background:var(--surface); padding:8px 12px; border-radius:4px; border:1px solid var(--border); user-select:all; }
+.apikey-reveal .reveal-note { font-size:11px; color:var(--text-dim); margin-top:6px; }
+.apikey-reveal .reveal-copy { margin-top:8px; }
+
+.auth-gated { display:none; }
+.auth-gated.visible { display:block; }
+
+.log-table-wrap { overflow-x:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
+.log-table { width:100%; border-collapse:collapse; }
+.log-table th { font-size:11px; }
+.log-table td { font-size:12px; }
+.log-table .log-status-success { color:var(--green); font-weight:500; }
+.log-table .log-status-error { color:var(--red); font-weight:500; }
+
+@media (max-width:640px) {
+  .apikey-card { flex-direction:column; align-items:start; }
+  .apikey-create { flex-direction:column; }
+  .apikey-create .form-group { width:100%; }
+  .user-bar { flex-direction:column; gap:6px; align-items:start; }
+}
 `;
 
 export function renderNav(lang: Lang, activePage: string): string {
@@ -381,18 +487,21 @@ export function renderNav(lang: Lang, activePage: string): string {
     <svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.6"/><rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3"/><rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.8"/></svg>
     ZeroRouter
   </a>
-  <div class="nav-links">
+  <div class="nav-links" id="nav-links">
     <a href="/"${active('models')}>${t(lang, 'nav_models')}</a>
     <a href="/playground"${active('playground')}>${t(lang, 'nav_playground')}</a>
     <a href="/rankings"${active('rankings')}>${t(lang, 'nav_rankings')}</a>
     <a href="/billing"${active('billing')}>${t(lang, 'nav_billing')}</a>
     <a href="/docs">${t(lang, 'nav_docs')}</a>
   </div>
-  <div class="nav-actions">
+  <div class="nav-actions" id="nav-actions">
     <button class="lang-btn" onclick="toggleLang()" title="${lang === 'zh' ? 'Switch to English' : '切换到中文'}">${t(lang, 'lang_toggle')}</button>
-    <button class="btn-sm" onclick="openModal('login')">${t(lang, 'nav_signin')}</button>
-    <button class="btn-sm primary" onclick="openModal('register')">${t(lang, 'nav_signup')}</button>
+    <button class="btn-sm" id="nav-signin-btn" onclick="openModal('login')">${t(lang, 'nav_signin')}</button>
+    <button class="btn-sm primary" id="nav-signup-btn" onclick="openModal('register')">${t(lang, 'nav_signup')}</button>
   </div>
+  <button class="hamburger" id="hamburger-btn" onclick="toggleMobileMenu()" aria-label="Menu">
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M2 4h14M2 9h14M2 14h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+  </button>
 </nav>`;
 }
 
@@ -480,7 +589,7 @@ async function handleLogin(ev) {
     if (r.ok) {
       saveSession(d.data.token);
       el.textContent = ${JSON.stringify(t(lang, 'login_success_prefix'))} + d.data.token?.slice(0, 20) + ${JSON.stringify(t(lang, 'login_success_suffix'))}; el.className = 'msg ok';
-      setTimeout(() => { closeModal(); if (typeof loadBilling === 'function') { loadBilling(); loadBalance(); } }, 800);
+      setTimeout(() => { closeModal(); updateNavForAuth(email); showAuthGated(); if (typeof loadBilling === 'function') { loadBilling(); loadBalance(); } }, 800);
     } else {
       el.textContent = d.error?.message || 'Login failed'; el.className = 'msg err';
     }
@@ -533,18 +642,78 @@ async function verifyOtp(ev) {
     if (r.ok) {
       saveSession(d.data.token);
       el.textContent = ${JSON.stringify(t(lang, 'login_success_prefix'))} + d.data.token?.slice(0, 20) + ${JSON.stringify(t(lang, 'login_success_suffix'))}; el.className = 'msg ok';
-      setTimeout(() => { closeModal(); if (typeof loadBilling === 'function') { loadBilling(); loadBalance(); } }, 800);
+          setTimeout(() => { closeModal(); updateNavForAuth(email); showAuthGated(); if (typeof loadBilling === 'function') { loadBilling(); loadBalance(); } }, 800);
     }
     else { el.textContent = d.error?.message || 'Verification failed'; el.className = 'msg err'; }
   } catch (e) { el.textContent = ${JSON.stringify(t(lang, 'network_error'))}; el.className = 'msg err'; }
 }
+function toggleMobileMenu() {
+  document.getElementById('nav-links').classList.toggle('mobile-open');
+}
+function closeMobileMenu() {
+  document.getElementById('nav-links').classList.remove('mobile-open');
+}
 document.addEventListener('click', (e) => {
   const ov = document.getElementById('modal-overlay');
   if (e.target === ov) closeModal();
+  if (!e.target.closest('nav')) closeMobileMenu();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Escape') { closeModal(); closeMobileMenu(); }
 });
+
+// Auth state
+function getSessionToken() { return localStorage.getItem('router-session'); }
+function isLoggedIn() { return !!getSessionToken(); }
+function showAuthGated() {
+  var els = document.querySelectorAll('.auth-gated');
+  for (var i = 0; i < els.length; i++) els[i].classList.add('visible');
+  var bar = document.getElementById('user-bar');
+  if (bar) bar.classList.add('visible');
+}
+function hideAuthGated() {
+  var els = document.querySelectorAll('.auth-gated');
+  for (var i = 0; i < els.length; i++) els[i].classList.remove('visible');
+  var bar = document.getElementById('user-bar');
+  if (bar) bar.classList.remove('visible');
+}
+function updateNavForAuth(email) {
+  var si = document.getElementById('nav-signin-btn');
+  var su = document.getElementById('nav-signup-btn');
+  if (si) si.style.display = 'none';
+  if (su) su.style.display = 'none';
+  var el = document.getElementById('user-bar-email');
+  if (el) el.textContent = email || '';
+  if (typeof onAuthReady === 'function') onAuthReady();
+}
+function signOut() {
+  localStorage.removeItem('router-session');
+  hideAuthGated();
+  var si = document.getElementById('nav-signin-btn');
+  var su = document.getElementById('nav-signup-btn');
+  if (si) si.style.display = '';
+  if (su) su.style.display = '';
+  var bar = document.getElementById('user-bar');
+  if (bar) bar.classList.remove('visible');
+  if (typeof onSignOut === 'function') onSignOut();
+}
+
+// Check auth on load
+(function() {
+  var token = getSessionToken();
+  if (token) {
+    fetch('/v1/me', { headers: { 'Authorization': 'Bearer ' + token } }).then(function(r) {
+      return r.ok ? r.json() : null;
+    }).then(function(d) {
+      if (d && d.data) {
+        updateNavForAuth(d.data.email);
+        showAuthGated();
+      } else {
+        localStorage.removeItem('router-session');
+      }
+    }).catch(function() {});
+  }
+})();
 `;
 }
 

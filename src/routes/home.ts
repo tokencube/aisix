@@ -21,7 +21,45 @@ function renderHomeJS(lang: Lang): string {
     copied: lang === 'zh' ? '已复制' : 'Copied',
     copy: 'Copy',
   };
+  const T_apikeys = {
+    createBtn: t(lang, 'apikey_create_btn'),
+    label: t(lang, 'apikey_create_label'),
+    placeholder: t(lang, 'apikey_create_label_placeholder'),
+    noKeys: t(lang, 'apikey_no_keys'),
+    revokeBtn: t(lang, 'apikey_revoke_btn'),
+    revokeConfirm: t(lang, 'apikey_revoke_confirm'),
+    revoking: t(lang, 'apikey_revoking'),
+    createdTitle: t(lang, 'apikey_created_title'),
+    createdNote: t(lang, 'apikey_created_note'),
+    copyKey: t(lang, 'apikey_copy_key'),
+    keyLabel: t(lang, 'apikey_key_label'),
+    keyCreated: t(lang, 'apikey_key_created'),
+    keyLastUsed: t(lang, 'apikey_key_last_used'),
+    keyScopes: t(lang, 'apikey_key_scopes'),
+    creating: t(lang, 'apikey_creating'),
+    copied: lang === 'zh' ? '已复制' : 'Copied',
+  };
+  const T_logs = {
+    noData: t(lang, 'log_no_data'),
+    thTime: t(lang, 'log_th_time'),
+    thModel: t(lang, 'log_th_model'),
+    thTokens: t(lang, 'log_th_tokens'),
+    thCost: t(lang, 'log_th_cost'),
+    thLatency: t(lang, 'log_th_latency'),
+    thStatus: t(lang, 'log_th_status'),
+    statusSuccess: t(lang, 'log_status_success'),
+    statusError: t(lang, 'log_status_error'),
+  };
   return /* js */ `
+// ── Hero CTA ──
+function heroCtaClick() {
+  if (isLoggedIn()) {
+    document.getElementById('apikeys-section').scrollIntoView({ behavior: 'smooth' });
+  } else {
+    openModal('login');
+  }
+}
+
 // ── Model Table ──
 let pageSize = 50;
 let currentPage = 1;
@@ -120,6 +158,110 @@ function goPage(p) {
   document.getElementById('models-section').scrollIntoView({ behavior: 'smooth' });
 }
 
+// ── API Key Management ──
+function onAuthReady() {
+  loadApiKeys();
+  loadLogs();
+}
+function onSignOut() {
+  var list = document.getElementById('apikey-list');
+  if (list) list.innerHTML = '<div class="empty">' + ${JSON.stringify(T_apikeys.noKeys)} + '</div>';
+  var logBody = document.getElementById('log-body');
+  if (logBody) logBody.innerHTML = '<tr><td colspan="6" class="empty">' + ${JSON.stringify(T_logs.noData)} + '</td></tr>';
+}
+
+function loadApiKeys() {
+  var token = getSessionToken();
+  if (!token) return;
+  fetch('/v1/apikeys', { headers: { 'Authorization': 'Bearer ' + token } }).then(function(r) { return r.json(); }).then(function(d) {
+    var list = document.getElementById('apikey-list');
+    if (!list) return;
+    if (!d.data || !d.data.length) {
+      list.innerHTML = '<div class="empty">' + ${JSON.stringify(T_apikeys.noKeys)} + '</div>';
+      return;
+    }
+    list.innerHTML = d.data.map(function(k) {
+      var lastUsed = k.last_used_at ? new Date(k.last_used_at).toLocaleString() : '-';
+      var created = new Date(k.created_at).toLocaleDateString();
+      return '<div class="apikey-card">'
+        + '<div class="key-info"><div class="key-prefix">' + k.key_prefix + '...</div>'
+        + '<div class="key-meta">' + ${JSON.stringify(T_apikeys.keyLabel)} + ': ' + k.label + ' | ' + ${JSON.stringify(T_apikeys.keyCreated)} + ': ' + created + ' | ' + ${JSON.stringify(T_apikeys.keyLastUsed)} + ': ' + lastUsed + '</div></div>'
+        + '<div class="key-actions"><button class="btn-revoke" onclick="revokeKey(\\'' + k.key_id + '\\', this)">' + ${JSON.stringify(T_apikeys.revokeBtn)} + '</button></div></div>';
+    }).join('');
+  }).catch(function() {});
+}
+
+function createApiKey() {
+  var token = getSessionToken();
+  var label = document.getElementById('new-key-label').value || (${JSON.stringify(T_apikeys.placeholder)});
+  var el = document.getElementById('create-key-status');
+  el.textContent = ${JSON.stringify(T_apikeys.creating)}; el.className = 'msg';
+  fetch('/v1/apikeys', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify({ label: label })
+  }).then(function(r) { return r.json(); }).then(function(d) {
+    if (d.data && d.data.apikey) {
+      var reveal = document.getElementById('apikey-reveal');
+      reveal.style.display = 'block';
+      document.getElementById('reveal-key-text').textContent = d.data.apikey;
+      document.getElementById('new-key-label').value = '';
+      el.textContent = ''; el.className = 'msg';
+      loadApiKeys();
+    } else {
+      el.textContent = (d.error && d.error.message) || 'Failed'; el.className = 'msg err';
+    }
+  }).catch(function() { el.textContent = ${JSON.stringify(t(lang, 'network_error'))}; el.className = 'msg err'; });
+}
+
+function copyRevealedKey() {
+  var text = document.getElementById('reveal-key-text').textContent;
+  navigator.clipboard.writeText(text).then(function() {
+    var btn = document.getElementById('reveal-copy-btn');
+    btn.textContent = ${JSON.stringify(T_apikeys.copied)};
+    setTimeout(function() { btn.textContent = ${JSON.stringify(T_apikeys.copyKey)}; }, 1500);
+  }).catch(function() {});
+}
+
+function dismissReveal() {
+  document.getElementById('apikey-reveal').style.display = 'none';
+}
+
+function revokeKey(keyId, btn) {
+  if (!confirm(${JSON.stringify(T_apikeys.revokeConfirm)})) return;
+  var token = getSessionToken();
+  btn.disabled = true; btn.textContent = ${JSON.stringify(T_apikeys.revoking)};
+  fetch('/v1/apikeys/' + keyId, { method: 'DELETE', headers: { 'Authorization': 'Bearer ' + token } }).then(function(r) { return r.json(); }).then(function() {
+    loadApiKeys();
+  }).catch(function() {}).finally(function() { btn.disabled = false; });
+}
+
+// ── LLM Logs ──
+function loadLogs() {
+  var token = getSessionToken();
+  if (!token) return;
+  fetch('/v1/logs?limit=30', { headers: { 'Authorization': 'Bearer ' + token } }).then(function(r) { return r.json(); }).then(function(d) {
+    var body = document.getElementById('log-body');
+    if (!body) return;
+    if (!d.data || !d.data.length) {
+      body.innerHTML = '<tr><td colspan="6" class="empty">' + ${JSON.stringify(T_logs.noData)} + '</td></tr>';
+      return;
+    }
+    var T = ${JSON.stringify(T_logs)};
+    body.innerHTML = d.data.map(function(l) {
+      var statusClass = l.status === 'success' ? 'log-status-success' : 'log-status-error';
+      var cost = parseFloat(l.cost_usd || 0).toFixed(6);
+      return '<tr>'
+        + '<td>' + new Date(l.created_at).toLocaleString() + '</td>'
+        + '<td>' + l.model + '</td>'
+        + '<td>' + (l.total_tokens || 0).toLocaleString() + '</td>'
+        + '<td>$' + cost + '</td>'
+        + '<td>' + (l.latency_ms || 0) + 'ms</td>'
+        + '<td class="' + statusClass + '">' + (l.status === 'success' ? T.statusSuccess : T.statusError) + '</td>'
+        + '</tr>';
+    }).join('');
+  }).catch(function() {});
+}
+
 document.addEventListener('DOMContentLoaded', function() {
   initTable();
   loadModels();
@@ -128,7 +270,7 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 function renderHomePage(lang: Lang, modelCount: number, providerCount: number): string {
-  const heroCtaStart = lang === 'zh' ? '免费开始' : 'Get Started Free';
+  const heroCtaGetApi = lang === 'zh' ? '获得 API' : 'Get API';
   const heroCtaModels = lang === 'zh' ? '浏览模型' : 'Explore Models';
   const ctxLabel = lang === 'zh' ? '最大上下文' : 'Max Context';
   const freeLabel = lang === 'zh' ? '免费模型' : 'Free Models';
@@ -140,12 +282,47 @@ ${renderAuthModal(lang, config.emailOtpEnabled)}
   <h1>${t(lang, 'hero_title')}</h1>
   <p>${tCall(lang, 'hero_desc', modelCount)}</p>
   <div class="hero-cta">
-    <a href="/playground" class="btn btn-primary">${heroCtaStart}</a>
+    <a href="javascript:void(0)" class="btn btn-primary" onclick="heroCtaClick()">${heroCtaGetApi}</a>
     <a href="#models-section" class="btn btn-outline">${heroCtaModels}</a>
   </div>
 </div>
 
 <div class="container">
+
+  <div class="user-bar" id="user-bar">
+    <span>${t(lang, 'logged_in_as')} <span class="user-email" id="user-bar-email"></span></span>
+    <button class="signout-btn" onclick="signOut()">${t(lang, 'sign_out')}</button>
+  </div>
+
+  <section id="apikeys-section" class="auth-gated">
+    <h2>${t(lang, 'section_apikeys')}</h2>
+    <div class="card">
+      <div class="apikey-create">
+        <div class="form-group"><div id="create-key-status" class="msg"></div><label>${t(lang, 'apikey_create_label')}</label><input id="new-key-label" type="text" placeholder="${t(lang, 'apikey_create_label_placeholder')}" maxlength="128"></div>
+        <button onclick="createApiKey()">${t(lang, 'apikey_create_btn')}</button>
+      </div>
+      <div class="apikey-reveal" id="apikey-reveal" style="display:none">
+        <div class="reveal-title">${t(lang, 'apikey_created_title')}</div>
+        <div class="reveal-key" id="reveal-key-text"></div>
+        <div class="reveal-note">${t(lang, 'apikey_created_note')}</div>
+        <button class="reveal-copy" id="reveal-copy-btn" onclick="copyRevealedKey()">${t(lang, 'apikey_copy_key')}</button>
+        <button class="reveal-copy" style="background:none;border:1px solid var(--border);color:var(--text-dim);margin-left:8px" onclick="dismissReveal()">${lang === 'zh' ? '关闭' : 'Dismiss'}</button>
+      </div>
+      <div class="apikey-list" id="apikey-list">
+        <div class="empty">${t(lang, 'apikey_no_keys')}</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="logs-section" class="auth-gated">
+    <h2>${t(lang, 'section_logs')}</h2>
+    <div class="log-table-wrap">
+      <table class="log-table">
+        <thead><tr><th>${t(lang, 'log_th_time')}</th><th>${t(lang, 'log_th_model')}</th><th>${t(lang, 'log_th_tokens')}</th><th>${t(lang, 'log_th_cost')}</th><th>${t(lang, 'log_th_latency')}</th><th>${t(lang, 'log_th_status')}</th></tr></thead>
+        <tbody id="log-body"><tr><td colspan="6" class="empty">${t(lang, 'log_no_data')}</td></tr></tbody>
+      </table>
+    </div>
+  </section>
 
   <section>
     <div class="stats-bar">
