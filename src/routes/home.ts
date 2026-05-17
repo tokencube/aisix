@@ -805,61 +805,61 @@ async function loadBalance() {
 
 function renderCostChart(daily) {
   const svg = document.getElementById("cost-chart");
-  if (!daily.length) { svg.innerHTML = "<text x=\"300\" y=\"90\" text-anchor=\"middle\" fill=\"#999\" font-size=\"12\">--</text>"; return; }
+  if (!daily.length) { svg.innerHTML = '<text x="300" y="90" text-anchor="middle" fill="#999" font-size="12">--</text>'; return; }
   const w = 600, h = 180, pad = { t: 10, r: 10, b: 30, l: 50 };
   const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
   const maxVal = Math.max(...daily.map(d => d.cost_usd), 0.01);
   const pts = daily.map((d, i) => [pad.l + (i / Math.max(daily.length - 1, 1)) * pw, pad.t + ph - (d.cost_usd / maxVal) * ph]);
-  const pathD = pts.map((p, i) => (i === 0 ? "M" : "L") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ");
-  const areaD = pathD + " L" + pts[pts.length-1][0].toFixed(1) + "," + (pad.t + ph) + " L" + pts[0][0].toFixed(1) + "," + (pad.t + ph) + " Z";
-  
-  let html = "";
+  const pathD = pts.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const areaD = pathD + ' L' + pts[pts.length-1][0].toFixed(1) + ',' + (pad.t + ph) + ' L' + pts[0][0].toFixed(1) + ',' + (pad.t + ph) + ' Z';
+
+  let html = '';
   // Grid lines
   for (let i = 0; i <= 4; i++) {
     const y = pad.t + (ph * i / 4);
-    html += "<line x1=\"" + pad.l + "\" y1=\"" + y.toFixed(1) + "\" x2=\"" + (pad.l + pw) + "\" y2=\"" + y.toFixed(1) + "\" stroke=\"#f0f0f0\" stroke-width=\"1\"/>";
-    html += "<text x=\"" + (pad.l - 6) + "\" y=\"" + (y + 3) + "\" text-anchor=\"end\" fill=\"#999\" font-size=\"10\">$" + (maxVal * (4-i) / 4).toFixed(2) + "</text>";
+    html += '<line x1="' + pad.l + '" y1="' + y.toFixed(1) + '" x2="' + (pad.l + pw) + '" y2="' + y.toFixed(1) + '" stroke="#f0f0f0" stroke-width="1"/>';
+    html += '<text x="' + (pad.l - 6) + '" y="' + (y + 3) + '" text-anchor="end" fill="#999" font-size="10">$' + (maxVal * (4-i) / 4).toFixed(2) + '</text>';
   }
   // Area
-  html += "<path d=\"" + areaD + "\" fill=\"rgba(0,0,0,0.06)\"/>";
+  html += '<path d="' + areaD + '" fill="rgba(0,0,0,0.06)"/>';
   // Line
-  html += "<path d=\"" + pathD + "\" fill=\"none\" stroke=\"#171717\" stroke-width=\"1.5\"/>";
+  html += '<path d="' + pathD + '" fill="none" stroke="#171717" stroke-width="1.5"/>';
   // X labels
   const step = Math.max(1, Math.floor(daily.length / 6));
   for (let i = 0; i < daily.length; i += step) {
     const x = pad.l + (i / Math.max(daily.length - 1, 1)) * pw;
     const label = daily[i].day.slice(5);
-    html += "<text x=\"" + x.toFixed(1) + "\" y=\"" + (h - 6) + "\" text-anchor=\"middle\" fill=\"#999\" font-size=\"10\">" + label + "</text>";
+    html += '<text x="' + x.toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#999" font-size="10">' + label + '</text>';
   }
   svg.innerHTML = html;
 }
 
 function renderTokenChart(daily) {
   const svg = document.getElementById("token-chart");
-  if (!daily.length) { svg.innerHTML = "<text x=\"300\" y=\"90\" text-anchor=\"middle\" fill=\"#999\" font-size=\"12\">--</text>"; return; }
+  if (!daily.length) { svg.innerHTML = '<text x="300" y="90" text-anchor="middle" fill="#999" font-size="12">--</text>'; return; }
   const w = 600, h = 180, pad = { t: 10, r: 10, b: 30, l: 58 };
   const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
   const maxVal = Math.max(...daily.map(d => d.tokens), 100);
   const barW = Math.max(2, Math.min(16, pw / daily.length - 3));
   const gap = (pw - barW * daily.length) / Math.max(daily.length - 1, 1);
-  
-  let html = "";
+
+  let html = '';
   for (let i = 0; i <= 4; i++) {
     const y = pad.t + (ph * i / 4);
     const v = Math.round(maxVal * (4-i) / 4);
-    html += "<line x1=\"" + pad.l + "\" y1=\"" + y.toFixed(1) + "\" x2=\"" + (pad.l + pw) + "\" y2=\"" + y.toFixed(1) + "\" stroke=\"#f0f0f0\" stroke-width=\"1\"/>";
-    html += "<text x=\"" + (pad.l - 6) + "\" y=\"" + (y + 3) + "\" text-anchor=\"end\" fill=\"#999\" font-size=\"10\">" + (v >= 1000 ? (v/1000).toFixed(0) + "k" : v) + "</text>";
+    html += '<line x1="' + pad.l + '" y1="' + y.toFixed(1) + '" x2="' + (pad.l + pw) + '" y2="' + y.toFixed(1) + '" stroke="#f0f0f0" stroke-width="1"/>';
+    html += '<text x="' + (pad.l - 6) + '" y="' + (y + 3) + '" text-anchor="end" fill="#999" font-size="10">' + (v >= 1000 ? (v/1000).toFixed(0) + 'k' : v) + '</text>';
   }
   for (let i = 0; i < daily.length; i++) {
     const d = daily[i];
     const bh = Math.max(1, (d.tokens / maxVal) * ph);
     const x = pad.l + i * (barW + gap);
-    html += "<rect x=\"" + x.toFixed(1) + "\" y=\"" + ((pad.t + ph - bh).toFixed(1)) + "\" width=\"" + barW.toFixed(1) + "\" height=\"" + bh.toFixed(1) + "\" fill=\"#404040\" rx=\"1\"/>";
+    html += '<rect x="' + x.toFixed(1) + '" y="' + ((pad.t + ph - bh).toFixed(1)) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="#404040" rx="1"/>';
   }
   const step = Math.max(1, Math.floor(daily.length / 6));
   for (let i = 0; i < daily.length; i += step) {
     const x = pad.l + i * (barW + gap) + barW/2;
-    html += "<text x=\"" + x.toFixed(1) + "\" y=\"" + (h - 6) + "\" text-anchor=\"middle\" fill=\"#999\" font-size=\"10\">" + daily[i].day.slice(5) + "</text>";
+    html += '<text x="' + x.toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#999" font-size="10">' + daily[i].day.slice(5) + '</text>';
   }
   svg.innerHTML = html;
 }
