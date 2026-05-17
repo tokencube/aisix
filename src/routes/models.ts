@@ -38,6 +38,7 @@ interface ModelEntry {
     context_length: number;
     max_completion_tokens: number;
   };
+  per_request_limits?: { max_tokens?: number; max_prompt_tokens?: number } | null;
   supported_parameters?: string[];
   description?: string;
 }
@@ -109,6 +110,7 @@ modelRoutes.get('/models', async (c) => {
         context_length: m.max_input_tokens,
         max_completion_tokens: m.max_output_tokens,
       },
+      per_request_limits: null,
       supported_parameters: params,
       description: m.description,
     };
@@ -193,6 +195,7 @@ modelRoutes.get('/models/:modelId', async (c) => {
       context_length: m.max_input_tokens,
       max_completion_tokens: m.max_output_tokens,
     },
+    per_request_limits: null,
     supported_parameters: params,
     description: m.description,
   });
