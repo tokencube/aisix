@@ -9,6 +9,8 @@ import { homeRoutes } from './routes/home.js';
 import { playgroundRoutes } from './routes/playground_page.js';
 import { rankingsPageRoutes } from './routes/rankings_page.js';
 import { billingPageRoutes } from './routes/billing_page.js';
+import { adminPageRoutes } from './routes/admin_page.js';
+import { docsRoutes } from './routes/docs.js';
 import { chatRoutes } from './routes/chat.js';
 import { modelRoutes } from './routes/models.js';
 import { authRoutes } from './routes/auth.js';
@@ -52,9 +54,8 @@ app.route('/', homeRoutes);
 app.route('/', playgroundRoutes);
 app.route('/', rankingsPageRoutes);
 app.route('/', billingPageRoutes);
-
-// ── Docs redirect ────────────────────────────────────────────
-app.get('/docs', (c) => c.redirect('/playground'));
+app.route('/', adminPageRoutes);
+app.route('/', docsRoutes);
 
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);

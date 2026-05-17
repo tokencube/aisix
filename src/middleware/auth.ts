@@ -127,7 +127,7 @@ export function getAuth(c: Context): AuthUser | null {
   return c.get('auth') || null;
 }
 
-async function checkActivated(agentId: string): Promise<boolean> {
+export async function checkActivated(agentId: string): Promise<boolean> {
   try {
     const { rows } = await pgPool.query<{ activated: boolean }>(
       'SELECT activated FROM users WHERE agent_id = $1',

@@ -29,6 +29,19 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     page_info: (start: number, end: number, total: number) => `显示 ${start}-${end} / 共 ${total.toLocaleString()}`,
     prev: '上一页',
     next: '下一页',
+    sort_default: '默认排序',
+    sort_newest: '最新发布',
+    sort_name: '名称 A-Z',
+    sort_price: '价格从低到高',
+    sort_context: '上下文窗口最大',
+    filter_provider: '提供商',
+    filter_all: '全部',
+    filter_caps: '能力',
+    filter_reasoning: '推理',
+    filter_vision: '视觉',
+    filter_tools: '工具调用',
+    filter_context_range: '上下文窗口',
+    filter_any: '不限',
     section_rankings: '模型排行榜',
     rank_summary: (models: number, calls: number, cost: string) => `${models} 个模型 · ${calls.toLocaleString()} 次调用 · 总计 $${cost}（7 天）`,
     loading_rankings: '正在加载排行榜...',
@@ -153,6 +166,19 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     page_info: (start: number, end: number, total: number) => `Showing ${start}-${end} of ${total.toLocaleString()}`,
     prev: 'Prev',
     next: 'Next',
+    sort_default: 'Default',
+    sort_newest: 'Newest',
+    sort_name: 'Name A-Z',
+    sort_price: 'Price low-high',
+    sort_context: 'Max context',
+    filter_provider: 'Provider',
+    filter_all: 'All',
+    filter_caps: 'Capabilities',
+    filter_reasoning: 'Reasoning',
+    filter_vision: 'Vision',
+    filter_tools: 'Tools',
+    filter_context_range: 'Context window',
+    filter_any: 'Any',
     section_rankings: 'Model Rankings',
     rank_summary: (models: number, calls: number, cost: string) => `${models} models · ${calls.toLocaleString()} calls · $${cost} total cost (7 days)`,
     loading_rankings: 'Loading rankings...',
@@ -418,6 +444,15 @@ a:hover { color:var(--accent-hover); }
 	.copy-btn { position:absolute; top:6px; right:6px; padding:2px 8px; font-size:10px; background:var(--surface); border:1px solid var(--border); border-radius:3px; cursor:pointer; color:var(--text-faint); opacity:0; transition:opacity 0.15s; }
 	tr:hover .copy-btn { opacity:1; }
 	.copy-btn:hover { background:#f5f5f5; color:var(--text); }
+
+	.filter-chip { display:inline-block; padding:4px 10px; margin:0 2px; font-size:11px; font-weight:500; background:var(--surface); border:1px solid var(--border); border-radius:4px; cursor:pointer; color:var(--text-dim); transition:all 0.15s; }
+	.filter-chip:hover { border-color:#ccc; color:var(--text); }
+	.filter-chip.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+	.filter-bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+	.filter-bar select, .filter-bar input { padding:6px 10px; font-size:12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:4px; }
+	.filter-bar select:focus, .filter-bar input:focus { border-color:var(--accent); outline:none; }
+	.filter-bar .filter-label { font-size:11px; color:var(--text-faint); text-transform:uppercase; letter-spacing:0.3px; margin-right:2px; }
+	.filter-bar input[type=number] { width:72px; }
 
 	footer-legacy { text-align:center; padding:24px; color:var(--text-faint); font-size:12px; border-top:1px solid var(--border); margin-top:48px; }
 .empty { text-align:center; padding:32px 16px; color:var(--text-faint); font-size:13px; }
@@ -742,6 +777,9 @@ async function loadModels() {
         supports_reasoning: entry.capabilities?.supports_reasoning || false,
         supports_vision: entry.capabilities?.supports_vision || false,
         supports_tools: entry.capabilities?.supports_function_calling || false,
+        created: entry.created || 0,
+        input_modalities: entry.input_modalities || [],
+        output_modalities: entry.output_modalities || [],
       };
     }
     ALL_MODELS = map;

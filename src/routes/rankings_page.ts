@@ -55,7 +55,7 @@ async function loadRankings() {
         + '<td>' + row.total_calls.toLocaleString() + ' <span class="rank-bar" style="width:' + pct + 'px"></span></td>'
         + '<td><span class="badge ' + srClass + '">' + sr + '%</span></td>'
         + '<td>' + latency + 'ms</td>'
-        + '<td>$' + cost.toFixed(4) + '</td>'
+        + '<td>$' + cost.toFixed(6) + '</td>'
         + '</tr>';
     }).join('');
     var totalCalls = rows.reduce(function(s,r) { return s + r.total_calls; }, 0);

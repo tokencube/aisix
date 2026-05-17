@@ -134,6 +134,10 @@ export async function runMigrations() {
     )
   `);
 
+  // ── User management columns ─────────────────────────────
+  await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT FALSE`);
+  await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT`);
+
   console.log('[db] Migrations complete');
 }
 
@@ -145,14 +149,17 @@ export async function seedAdminUser() {
   const { rows } = await pgPool.query('SELECT 1 FROM users WHERE email = $1', [email]);
   if (rows.length > 0) return;
 
-  const agentId = `u_${email.slice(0, 8)}`;
-  const { createHash } = await import('node:crypto');
-  const passwordHash = createHash('sha256').update(password).digest('hex');
+  const { hashPassword } = await import('../lib/password.js');
+  const { sha256hexShort } = await import('../lib/sha256.js');
+  const agentId = `u_${sha256hexShort(`email:${email.toLowerCase().trim()}`)}`;
+  const passwordHash = await hashPassword(password);
   const initialBalance = parseFloat(process.env.ADMIN_INITIAL_BALANCE || '100');
+  const welcomeCents = parseInt(process.env.WELCOME_CREDIT_CENTS || '0', 10);
 
   await pgPool.query(
-    'INSERT INTO users (agent_id, email, password_hash, balance_usd) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
-    [agentId, email, passwordHash, initialBalance],
+    `INSERT INTO users (agent_id, email, password_hash, balance_usd, balance_cents, activated)
+     VALUES ($1, $2, $3, $4, $5, TRUE) ON CONFLICT DO NOTHING`,
+    [agentId, email, passwordHash, initialBalance, initialBalance * 100 + welcomeCents],
   );
 
   console.log(`[db] Admin user seeded: ${email} (agent_id=${agentId}, balance=$${initialBalance})`);

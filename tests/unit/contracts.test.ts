@@ -81,12 +81,54 @@ const TEST_MODEL_SPEC = vi.hoisted(() => ({
   created: 1700000000,
 }));
 
+const FALLBACK_MODEL_SPEC = vi.hoisted(() => ({
+  name: 'Fallback Model',
+  provider: 'openrouter',
+  mode: 'chat' as const,
+  max_tokens: 128000,
+  max_input_tokens: 96000,
+  max_output_tokens: 32000,
+  input_cost_per_token: 5e-7,
+  output_cost_per_token: 5.5e-7,
+  supports_reasoning: false,
+  supports_streaming: true,
+  supports_tools: true,
+  supports_json_mode: true,
+  created: 1700000001,
+  fallback_model: 'test-model',
+}));
+
+// Hoisted so retry/fallback tests can override per-test
+const providerChatMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({
+    success: true,
+    data: { content: 'Hello from contract test!', model: 'test-model', usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } },
+    latency_ms: 100,
+  }),
+);
+
+const fallbackChatMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({
+    success: true,
+    data: { content: 'Hello from fallback!', model: 'fallback-model', usage: { prompt_tokens: 5, completion_tokens: 10, total_tokens: 15 } },
+    latency_ms: 50,
+  }),
+);
+
 vi.mock('../../src/lib/model-registry.js', () => ({
-  getModelRegistry: vi.fn().mockReturnValue({ 'test-model': TEST_MODEL_SPEC }),
-  getModel: vi.fn((id: string) => id === 'test-model' ? TEST_MODEL_SPEC : undefined),
-  getModelList: vi.fn(() => [{ id: 'test-model' }]),
-  getModelProvider: vi.fn((id: string) => id === 'test-model' ? 'cf-aigw' : undefined),
-  calcModelCost: vi.fn().mockReturnValue(0.00003),
+  getModelRegistry: vi.fn().mockReturnValue({ 'test-model': TEST_MODEL_SPEC, 'fallback-model': FALLBACK_MODEL_SPEC }),
+  getModel: vi.fn((id: string) => {
+    if (id === 'test-model') return TEST_MODEL_SPEC;
+    if (id === 'fallback-model') return FALLBACK_MODEL_SPEC;
+    return undefined;
+  }),
+  getModelList: vi.fn(() => [{ id: 'test-model' }, { id: 'fallback-model' }]),
+  getModelProvider: vi.fn((id: string) => {
+    if (id === 'test-model') return 'cf-aigw';
+    if (id === 'fallback-model') return 'openrouter';
+    return undefined;
+  }),
+  calcModelCost: vi.fn().mockReturnValue(0.01), // 1 cent — verifiable debit
   isModelDisabled: vi.fn().mockReturnValue(false),
   isProviderDisabled: vi.fn().mockReturnValue(false),
   reloadModelRegistry: vi.fn(),
@@ -96,18 +138,20 @@ vi.mock('../../src/providers/registry.js', () => ({
   getProvider: vi.fn((name: string) => {
     if (name === 'cf-aigw') return {
       name: 'cf-aigw',
-      chat: vi.fn().mockResolvedValue({
-        success: true,
-        data: { content: 'Hello from contract test!', model: 'test-model', usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } },
-        latency_ms: 100,
-      }),
+      chat: providerChatMock,
+      chatStream: vi.fn(),
+      listModels: vi.fn().mockResolvedValue([]),
+    };
+    if (name === 'openrouter') return {
+      name: 'openrouter',
+      chat: fallbackChatMock,
       chatStream: vi.fn(),
       listModels: vi.fn().mockResolvedValue([]),
     };
     return undefined;
   }),
   registerProvider: vi.fn(),
-  listProviders: vi.fn(() => ['cf-aigw']),
+  listProviders: vi.fn(() => ['cf-aigw', 'openrouter']),
 }));
 
 // ── Imports ─────────────────────────────────────────────────────
@@ -159,6 +203,18 @@ function resetSimDb() {
   simDb.users.clear();
   simDb.apiKeys.clear();
   simDb.otpCodes.clear();
+  providerChatMock.mockReset();
+  providerChatMock.mockResolvedValue({
+    success: true,
+    data: { content: 'Hello from contract test!', model: 'test-model', usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } },
+    latency_ms: 100,
+  });
+  fallbackChatMock.mockReset();
+  fallbackChatMock.mockResolvedValue({
+    success: true,
+    data: { content: 'Hello from fallback!', model: 'fallback-model', usage: { prompt_tokens: 5, completion_tokens: 10, total_tokens: 15 } },
+    latency_ms: 50,
+  });
   mockPgQuery.mockReset();
   mockPgQuery.mockImplementation(async (sql: string, params: any[]) => {
     const sqlUpper = sql.toUpperCase().replace(/\s+/g, ' ');
@@ -226,6 +282,9 @@ function resetSimDb() {
       return { rows: [], rowCount: 1 };
     }
     if (sqlUpper.includes('UPDATE USERS SET BALANCE_CENTS')) {
+      const [amount, agentId] = params;
+      const u = simDb.users.get(agentId as string);
+      if (u) u.balance_cents = Math.max(0, u.balance_cents - Number(amount));
       return { rows: [], rowCount: 1 };
     }
     if (sqlUpper.includes('UPDATE USERS SET ACTIVATED')) {
@@ -262,7 +321,16 @@ function resetSimDb() {
       return { rows: [], rowCount: 1 };
     }
     if (sqlUpper.includes('UPDATE API_KEYS SET REVOKED_AT')) {
-      return { rows: [], rowCount: 1 };
+      const [hashPattern, agentId] = params;
+      const prefix = (hashPattern as string).replace('%', '');
+      let found = 0;
+      for (const [keyHash, key] of simDb.apiKeys) {
+        if (key.agent_id === agentId && keyHash.startsWith(prefix) && !key.revoked) {
+          key.revoked = true;
+          found++;
+        }
+      }
+      return { rows: [], rowCount: found };
     }
 
     // ── OTP Codes ──
@@ -662,5 +730,368 @@ describe('Contract: Token lifecycle', () => {
     expect(r3.status).toBe(200);
     const chat = await r3.json();
     expect(chat.object).toBe('chat.completion');
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Contract 5: Balance debit — state mutation on chat completion
+// ═══════════════════════════════════════════════════════════════
+describe('Contract: Balance debit on chat', () => {
+  beforeEach(() => resetSimDb());
+
+  async function registerAndActivate(app: Hono) {
+    const r = await postJson(app, '/v1/auth/register', {
+      email: 'wallet@example.com',
+      password: 'password123',
+    });
+    const { token, agent_id } = (await r.json()).data;
+    simDb.users.get(agent_id)!.activated = true;
+    simDb.users.get(agent_id)!.balance_cents = 100;
+    return { token, agent_id };
+  }
+
+  test('balance decreases by 1 cent after a successful chat', async () => {
+    const app = createFullApp();
+    const { token, agent_id } = await registerAndActivate(app);
+
+    expect(simDb.users.get(agent_id)!.balance_cents).toBe(100);
+
+    const r = await postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'Hello!' }],
+    }, { Authorization: `Bearer ${token}` });
+    expect(r.status).toBe(200);
+
+    // calcModelCost returns 0.01 USD = 1 cent debit
+    expect(simDb.users.get(agent_id)!.balance_cents).toBe(99);
+  });
+
+  test('returns 402 when balance is zero', async () => {
+    const app = createFullApp();
+    const { token, agent_id } = await registerAndActivate(app);
+
+    simDb.users.get(agent_id)!.balance_cents = 0;
+
+    const r = await postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'Hello!' }],
+    }, { Authorization: `Bearer ${token}` });
+    expect(r.status).toBe(402);
+    const body = await r.json();
+    expect(body.error.code).toBe(402);
+    expect(body.error.message).toContain('balance');
+  });
+
+  test('balance does not go negative', async () => {
+    const app = createFullApp();
+    const { token, agent_id } = await registerAndActivate(app);
+
+    simDb.users.get(agent_id)!.balance_cents = 1;
+
+    const r1 = await postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'First call' }],
+    }, { Authorization: `Bearer ${token}` });
+    expect(r1.status).toBe(200);
+    expect(simDb.users.get(agent_id)!.balance_cents).toBe(0);
+
+    const r2 = await postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'Second call' }],
+    }, { Authorization: `Bearer ${token}` });
+    expect(r2.status).toBe(402);
+    expect(simDb.users.get(agent_id)!.balance_cents).toBe(0);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Contract 6: Retry + Fallback chain
+// ═══════════════════════════════════════════════════════════════
+describe('Contract: Retry + Fallback', () => {
+  beforeEach(() => resetSimDb());
+
+  async function setupUser(app: Hono) {
+    const r = await postJson(app, '/v1/auth/register', {
+      email: 'retry@example.com',
+      password: 'password123',
+    });
+    const { token, agent_id } = (await r.json()).data;
+    simDb.users.get(agent_id)!.activated = true;
+    simDb.users.get(agent_id)!.balance_cents = 10000;
+    return token;
+  }
+
+  test('retries on 502 and succeeds on 3rd attempt', async () => {
+    vi.useFakeTimers();
+    const app = createFullApp();
+    const token = await setupUser(app);
+
+    // Primary provider fails 2x with 502, succeeds on 3rd
+    providerChatMock
+      .mockResolvedValueOnce({
+        success: false, error: 'Upstream 502', latency_ms: 10,
+      })
+      .mockResolvedValueOnce({
+        success: false, error: 'Upstream 502', latency_ms: 10,
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: { content: 'Success after retry!', model: 'test-model', usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 } },
+        latency_ms: 100,
+      });
+
+    const reqPromise = postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'Retry test' }],
+    }, { Authorization: `Bearer ${token}` });
+
+    // Advance past exponential backoff: 1s + 2s = 3s
+    await vi.advanceTimersByTimeAsync(3000);
+    const r = await reqPromise;
+
+    expect(r.status).toBe(200);
+    const chat = await r.json();
+    expect(chat.choices[0].message.content).toBe('Success after retry!');
+    expect(providerChatMock).toHaveBeenCalledTimes(3);
+
+    vi.useRealTimers();
+  }, 10000);
+
+  test('falls back to fallback_model when primary fails permanently', async () => {
+    vi.useFakeTimers();
+    const app = createFullApp();
+    const token = await setupUser(app);
+
+    // Primary (openrouter) always fails — fallback_model points to test-model (cf-aigw)
+    fallbackChatMock.mockResolvedValue({
+      success: false, error: 'Upstream 503', latency_ms: 10,
+    });
+
+    const reqPromise = postJson(app, '/v1/chat/completions', {
+      model: 'fallback-model',
+      messages: [{ role: 'user', content: 'Fallback test' }],
+    }, { Authorization: `Bearer ${token}` });
+
+    // Retry backoff for primary (3 attempts) — 1s + 2s = 3s
+    await vi.advanceTimersByTimeAsync(3000);
+    const r = await reqPromise;
+
+    // Fallback (cf-aigw providerChatMock) should succeed
+    expect(r.status).toBe(200);
+    const chat = await r.json();
+    expect(chat.choices[0].message.content).toBe('Hello from contract test!');
+    // Primary was called for retries, fallback was called once
+    expect(fallbackChatMock).toHaveBeenCalled();
+    expect(providerChatMock).toHaveBeenCalled();
+
+    vi.useRealTimers();
+  }, 10000);
+
+  test('returns 502 when both primary and fallback fail', async () => {
+    vi.useFakeTimers();
+    const app = createFullApp();
+    const token = await setupUser(app);
+
+    // Both providers fail
+    fallbackChatMock.mockResolvedValue({
+      success: false, error: 'OpenRouter down', latency_ms: 10,
+    });
+    providerChatMock.mockResolvedValue({
+      success: false, error: 'CF AI Gateway down', latency_ms: 10,
+    });
+
+    const reqPromise = postJson(app, '/v1/chat/completions', {
+      model: 'fallback-model',
+      messages: [{ role: 'user', content: 'Double failure' }],
+    }, { Authorization: `Bearer ${token}` });
+
+    // 3 retries primary + 1 fallback attempt (no retry on fallback currently) = 1s+2s = 3s
+    await vi.advanceTimersByTimeAsync(3000);
+    const r = await reqPromise;
+
+    expect(r.status).toBe(502);
+    const body = await r.json();
+    expect(body.error.code).toBe('server_error');
+
+    vi.useRealTimers();
+  }, 15000);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Contract 7: API key lifecycle — create, list, revoke, verify state
+// ═══════════════════════════════════════════════════════════════
+describe('Contract: API key lifecycle', () => {
+  beforeEach(() => resetSimDb());
+
+  async function registerUser(app: Hono) {
+    const r = await postJson(app, '/v1/auth/register', {
+      email: 'keylife@example.com',
+      password: 'password123',
+    });
+    const { token, agent_id } = (await r.json()).data;
+    simDb.users.get(agent_id)!.activated = true;
+    return { token, agent_id };
+  }
+
+  test('create → list → verify state → revoke → list (count decreases)', async () => {
+    const app = createFullApp();
+    const { token, agent_id } = await registerUser(app);
+
+    // Initially 0 keys
+    expect(simDb.apiKeys.size).toBe(0);
+
+    // Create a key
+    const r1 = await postJson(app, '/v1/apikeys', { label: 'my-key' }, {
+      Authorization: `Bearer ${token}`,
+    });
+    expect(r1.status).toBe(200);
+    const keyData = (await r1.json()).data;
+    expect(keyData.apikey).toMatch(/^zb_/);
+    expect(keyData.label).toBe('my-key');
+    expect(simDb.apiKeys.size).toBe(1);
+
+    // Verify the key in simDb is NOT revoked
+    const [keyHash] = simDb.apiKeys.keys();
+    expect(simDb.apiKeys.get(keyHash!)!.revoked).toBe(false);
+
+    // List — 1 active key
+    const r2 = await getJson(app, '/v1/apikeys', { Authorization: `Bearer ${token}` });
+    expect(r2.status).toBe(200);
+    const list1 = await r2.json();
+    expect(list1.data).toHaveLength(1);
+    expect(list1.data[0].label).toBe('my-key');
+
+    // Revoke by prefix
+    const revokePrefix = keyHash!.slice(0, 16);
+    const r3 = await app.request(`/v1/apikeys/${revokePrefix}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(r3.status).toBe(200);
+
+    // Verify simDb state — key is now revoked
+    expect(simDb.apiKeys.get(keyHash!)!.revoked).toBe(true);
+
+    // List — 0 active keys (revoked keys excluded)
+    const r4 = await getJson(app, '/v1/apikeys', { Authorization: `Bearer ${token}` });
+    expect(r4.status).toBe(200);
+    const list2 = await r4.json();
+    expect(list2.data).toHaveLength(0);
+  });
+
+  test('revoke non-existent key returns 404', async () => {
+    const app = createFullApp();
+    const { token } = await registerUser(app);
+
+    const r = await app.request('/v1/apikeys/nonexistent123', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(r.status).toBe(404);
+    const body = await r.json();
+    expect(body.error.code).toBe(404);
+  });
+
+  test('cannot access another user\'s API keys', async () => {
+    const app = createFullApp();
+
+    // User A: register + create a key
+    const rA = await postJson(app, '/v1/auth/register', {
+      email: 'userA@example.com',
+      password: 'password123',
+    });
+    const { token: tokenA, agent_id: idA } = (await rA.json()).data;
+    simDb.users.get(idA)!.activated = true;
+
+    await postJson(app, '/v1/apikeys', { label: 'A-key' }, {
+      Authorization: `Bearer ${tokenA}`,
+    });
+
+    // User B: register
+    const rB = await postJson(app, '/v1/auth/register', {
+      email: 'userB@example.com',
+      password: 'password123',
+    });
+    const { token: tokenB, agent_id: idB } = (await rB.json()).data;
+    simDb.users.get(idB)!.activated = true;
+
+    // User B tries to revoke User A's key — hash won't match B's agent_id
+    const [aKeyHash] = simDb.apiKeys.keys();
+    const r = await app.request(`/v1/apikeys/${aKeyHash!.slice(0, 16)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(r.status).toBe(404);
+    // Verify A's key is still NOT revoked
+    expect(simDb.apiKeys.get(aKeyHash!)!.revoked).toBe(false);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Contract 8: Disabled model/provider enforcement
+// ═══════════════════════════════════════════════════════════════
+describe('Contract: Disabled model/provider enforcement', () => {
+  beforeEach(() => resetSimDb());
+
+  async function setupUser(app: Hono) {
+    const r = await postJson(app, '/v1/auth/register', {
+      email: 'disabled@example.com',
+      password: 'password123',
+    });
+    const { token, agent_id } = (await r.json()).data;
+    simDb.users.get(agent_id)!.activated = true;
+    simDb.users.get(agent_id)!.balance_cents = 10000;
+    return token;
+  }
+
+  test('chat returns 403 when model is disabled', async () => {
+    const app = createFullApp();
+    const token = await setupUser(app);
+
+    const { isModelDisabled } = await import('../../src/lib/model-registry.js');
+    (isModelDisabled as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+    const r = await postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'Should be blocked' }],
+    }, { Authorization: `Bearer ${token}` });
+    expect(r.status).toBe(403);
+    const body = await r.json();
+    expect(body.error.message).toContain('disabled');
+
+    (isModelDisabled as ReturnType<typeof vi.fn>).mockReturnValue(false);
+  });
+
+  test('chat returns 403 when model\'s provider is disabled', async () => {
+    const app = createFullApp();
+    const token = await setupUser(app);
+
+    const { isProviderDisabled } = await import('../../src/lib/model-registry.js');
+    (isProviderDisabled as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+    const r = await postJson(app, '/v1/chat/completions', {
+      model: 'test-model',
+      messages: [{ role: 'user', content: 'Should be blocked' }],
+    }, { Authorization: `Bearer ${token}` });
+    expect(r.status).toBe(403);
+    const body = await r.json();
+    expect(body.error.message).toContain('disabled');
+
+    (isProviderDisabled as ReturnType<typeof vi.fn>).mockReturnValue(false);
+  });
+
+  test('model list reflects registry state', async () => {
+    const app = createFullApp();
+
+    // /models uses getModelRegistry() — verify it returns whatever the mock provides
+    const r = await getJson(app, '/v1/models');
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body.object).toBe('list');
+    expect(body.data.length).toBeGreaterThanOrEqual(2);
+    // Both test-model and fallback-model should be in the registry
+    const ids = body.data.map((m: { id: string }) => m.id);
+    expect(ids).toContain('test-model');
+    expect(ids).toContain('fallback-model');
   });
 });

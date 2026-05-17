@@ -61,38 +61,103 @@ function heroCtaClick() {
 }
 
 // ── Model Table ──
-let pageSize = 50;
+let pageSize = 20;
 let currentPage = 1;
 let tableFilteredIds = [];
+let sortMode = 'default';
+let filterReasoning = false;
+let filterVision = false;
+let filterTools = false;
+let filterProvider = '';
+let filterContextMin = 0;
 
 function initTable() {
   document.getElementById('table-search').addEventListener('input', filterTable);
   document.getElementById('page-size-sel').addEventListener('change', function(e) {
     pageSize = parseInt(e.target.value); currentPage = 1; renderTablePage();
   });
+  var sortSel = document.getElementById('sort-sel');
+  if (sortSel) sortSel.addEventListener('change', function(e) { sortMode = e.target.value; filterTable(); });
+  document.querySelectorAll('.filter-chip').forEach(function(el) {
+    el.addEventListener('click', function() {
+      var key = this.dataset.filter;
+      if (key === 'reasoning') { filterReasoning = !filterReasoning; this.classList.toggle('active', filterReasoning); }
+      if (key === 'vision') { filterVision = !filterVision; this.classList.toggle('active', filterVision); }
+      if (key === 'tools') { filterTools = !filterTools; this.classList.toggle('active', filterTools); }
+      filterTable();
+    });
+  });
+  var provSel = document.getElementById('provider-filter');
+  if (provSel) provSel.addEventListener('change', function(e) { filterProvider = e.target.value; filterTable(); });
+  var ctxMin = document.getElementById('context-min');
+  if (ctxMin) ctxMin.addEventListener('input', function() { filterContextMin = parseInt(this.value) || 0; filterTable(); });
   if (modelsLoaded) filterTable();
 }
 
 function onModelsLoaded() {
+  var provSel = document.getElementById('provider-filter');
+  if (provSel && provSel.options.length <= 1) {
+    var provs = {};
+    modelIds.forEach(function(id) { var p = (ALL_MODELS[id]||{}).provider; if (p) provs[p] = true; });
+    Object.keys(provs).sort().forEach(function(p) {
+      var opt = document.createElement('option'); opt.value = p; opt.textContent = p; provSel.appendChild(opt);
+    });
+  }
   filterTable();
 }
 
-function filterTable() {
+function applyFilters() {
   if (!modelsLoaded) return;
-  const q = document.getElementById('table-search').value.toLowerCase();
+  var q = document.getElementById('table-search').value.toLowerCase();
   tableFilteredIds = modelIds.filter(function(id) {
-    if (!q) return true;
     var m = ALL_MODELS[id] || {};
-    return id.toLowerCase().indexOf(q) !== -1 || (m.provider||'').toLowerCase().indexOf(q) !== -1;
+    if (q && id.toLowerCase().indexOf(q) === -1 && (m.provider||'').toLowerCase().indexOf(q) === -1) return false;
+    if (filterReasoning && !m.supports_reasoning) return false;
+    if (filterVision && !m.supports_vision) return false;
+    if (filterTools && !m.supports_tools) return false;
+    if (filterProvider && m.provider !== filterProvider) return false;
+    if (filterContextMin > 0 && m.max_input_tokens < filterContextMin) return false;
+    return true;
   });
+  applySort();
+}
+
+function applySort() {
   var popSet = {};
   POPULAR.forEach(function(id) { popSet[id] = true; });
-  tableFilteredIds.sort(function(a,b) {
-    var aPop = popSet[a] ? 0 : 1;
-    var bPop = popSet[b] ? 0 : 1;
-    if (aPop !== bPop) return aPop - bPop;
-    return a < b ? -1 : a > b ? 1 : 0;
-  });
+  if (sortMode === 'default') {
+    tableFilteredIds.sort(function(a,b) {
+      var aPop = popSet[a] ? 0 : 1, bPop = popSet[b] ? 0 : 1;
+      if (aPop !== bPop) return aPop - bPop;
+      var aCalls = (ALL_MODELS[a]||{}).total_calls || 0, bCalls = (ALL_MODELS[b]||{}).total_calls || 0;
+      return bCalls - aCalls || (a < b ? -1 : a > b ? 1 : 0);
+    });
+  } else if (sortMode === 'newest') {
+    tableFilteredIds.sort(function(a,b) {
+      var aD = (ALL_MODELS[a]||{}).created || 0, bD = (ALL_MODELS[b]||{}).created || 0;
+      if (aD !== bD) return bD - aD;
+      var aPop = popSet[a] ? 0 : 1, bPop = popSet[b] ? 0 : 1;
+      return aPop - bPop || (a < b ? -1 : a > b ? 1 : 0);
+    });
+  } else if (sortMode === 'name') {
+    tableFilteredIds.sort(function(a,b) { return a < b ? -1 : a > b ? 1 : 0; });
+  } else if (sortMode === 'price') {
+    tableFilteredIds.sort(function(a,b) {
+      var aM = ALL_MODELS[a] || {}, bM = ALL_MODELS[b] || {};
+      var aP = aM.input_cost_per_token + aM.output_cost_per_token;
+      var bP = bM.input_cost_per_token + bM.output_cost_per_token;
+      return aP - bP || (a < b ? -1 : a > b ? 1 : 0);
+    });
+  } else if (sortMode === 'context') {
+    tableFilteredIds.sort(function(a,b) {
+      var aC = (ALL_MODELS[a]||{}).max_input_tokens || 0, bC = (ALL_MODELS[b]||{}).max_input_tokens || 0;
+      return bC - aC || (a < b ? -1 : a > b ? 1 : 0);
+    });
+  }
+}
+
+function filterTable() {
+  applyFilters();
   currentPage = 1;
   renderTablePage();
 }
@@ -340,12 +405,31 @@ ${renderAuthModal(lang, config.emailOtpEnabled)}
     <h2>${t(lang, 'section_models')}</h2>
     <div class="table-controls">
       <input type="text" id="table-search" placeholder="${t(lang, 'search_placeholder')}">
+      <select id="sort-sel">
+        <option value="default">${t(lang, 'sort_default')}</option>
+        <option value="newest">${t(lang, 'sort_newest')}</option>
+        <option value="name">${t(lang, 'sort_name')}</option>
+        <option value="price">${t(lang, 'sort_price')}</option>
+        <option value="context">${t(lang, 'sort_context')}</option>
+      </select>
       <span class="page-info" id="page-info"></span>
       <select id="page-size-sel">
-        <option value="25">25${t(lang, 'page_size')}</option>
-        <option value="50" selected>50${t(lang, 'page_size')}</option>
+        <option value="20" selected>20${t(lang, 'page_size')}</option>
+        <option value="50">50${t(lang, 'page_size')}</option>
         <option value="100">100${t(lang, 'page_size')}</option>
       </select>
+    </div>
+    <div class="filter-bar" style="margin-bottom:12px">
+      <span class="filter-label">${t(lang, 'filter_caps')}:</span>
+      <button class="filter-chip" data-filter="reasoning">${t(lang, 'filter_reasoning')}</button>
+      <button class="filter-chip" data-filter="vision">${t(lang, 'filter_vision')}</button>
+      <button class="filter-chip" data-filter="tools">${t(lang, 'filter_tools')}</button>
+      <span class="filter-label" style="margin-left:8px">${t(lang, 'filter_provider')}:</span>
+      <select id="provider-filter">
+        <option value="">${t(lang, 'filter_all')}</option>
+      </select>
+      <span class="filter-label" style="margin-left:8px">${t(lang, 'filter_context_range')}:</span>
+      <input type="number" id="context-min" placeholder="${t(lang, 'filter_any')}" min="0" step="1000">
     </div>
     <div class="table-wrap">
       <table>
