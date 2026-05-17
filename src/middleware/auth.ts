@@ -51,7 +51,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
           if (xTitle) {
             const label = xTitle.trim().slice(0, 200);
             await pgPool.query(
-              'UPDATE api_keys SET label = $2 WHERE key_hash = $1 AND (label IS NULL OR label = \'\')',
+              'UPDATE api_keys SET label = $2 WHERE key_hash = $1 AND (label IS NULL OR label = \'\' OR label = \'default\')',
               [keyHash, label],
             ).catch(() => {});
           }
