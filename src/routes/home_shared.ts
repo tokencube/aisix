@@ -66,6 +66,8 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     sending: '发送中...',
     verifying: '验证中...',
     code_sent: '验证码已发送！请查看邮箱。',
+    login_success_prefix: '登录成功！会话：',
+    login_success_suffix: '...',
     login_success: (token: string) => `登录成功！会话：${token}...`,
     network_error: '网络错误',
     select_model: '请选择一个模型。',
@@ -154,6 +156,8 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     sending: 'Sending...',
     verifying: 'Verifying...',
     code_sent: 'Code sent! Check your email.',
+    login_success_prefix: 'Logged in! Session: ',
+    login_success_suffix: '...',
     login_success: (token: string) => `Logged in! Session: ${token}...`,
     network_error: 'Network error',
     select_model: 'Please select a model.',
@@ -467,7 +471,7 @@ async function verifyOtp(ev) {
     const d=await r.json();
     if(r.ok){
       localStorage.setItem('router-session', d.data.token);
-      el.textContent=${JSON.stringify(t(lang, 'login_success')).slice(0,-4)}+d.data.token?.slice(0,20)+'...)';el.className='msg ok';
+      el.textContent=${JSON.stringify(t(lang, 'login_success_prefix'))}+d.data.token?.slice(0,20)+${JSON.stringify(t(lang, 'login_success_suffix'))};el.className='msg ok';
       setTimeout(() => { closeModal(); if(typeof loadBilling==='function'){loadBilling();loadBalance();} }, 800);
     }
     else {el.textContent=d.error?.message||'Verification failed';el.className='msg err';}

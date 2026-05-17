@@ -126,24 +126,6 @@ document.addEventListener('DOMContentLoaded', function() {
 `;
 }
 
-function renderRichFooter(lang: Lang, modelCount: number): string {
-  const fp = lang === 'zh' ? '产品' : 'Product';
-  const fa = lang === 'zh' ? 'API' : 'API';
-  const fc = lang === 'zh' ? '关于' : 'About';
-  const fl = lang === 'zh' ? '法律' : 'Legal';
-  const end = tCall(lang, 'footer', modelCount);
-  return /* html */ `
-<footer>
-  <div class="footer-grid">
-    <div class="footer-col"><h4>${fp}</h4><a href="/">${t(lang, 'nav_models')}</a><a href="/playground">${t(lang, 'nav_playground')}</a><a href="/rankings">${t(lang, 'nav_rankings')}</a><a href="/billing">${t(lang, 'nav_billing')}</a></div>
-    <div class="footer-col"><h4>${fa}</h4><a href="/docs">${t(lang, 'nav_docs')}</a><a href="/v1/models">GET /v1/models</a><a href="/v1/me">GET /v1/me</a><a href="/v1/apikeys">GET /v1/apikeys</a></div>
-    <div class="footer-col"><h4>${fc}</h4><a href="https://github.com/tokencube/zero" target="_blank">GitHub</a><a href="mailto:zero@zmail.bot">zero@zmail.bot</a></div>
-    <div class="footer-col"><h4>${fl}</h4><a href="https://zmail.bot" target="_blank">zmail.bot</a></div>
-  </div>
-  <div class="footer-bottom">${end}</div>
-</footer>`;
-}
-
 function renderHomePage(lang: Lang, modelCount: number, providerCount: number): string {
   const heroCtaStart = lang === 'zh' ? '免费开始' : 'Get Started Free';
   const heroCtaModels = lang === 'zh' ? '浏览模型' : 'Explore Models';
