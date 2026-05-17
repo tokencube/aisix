@@ -429,8 +429,8 @@ async function loadModels() {
       map[entry.id] = {
         provider: entry.owned_by || '',
         max_input_tokens: entry.context_length || 0,
-        input_cost_per_token: parseFloat(entry.pricing?.prompt || '0') / 1e6,
-        output_cost_per_token: parseFloat(entry.pricing?.completion || '0') / 1e6,
+        input_cost_per_token: parseFloat(entry.pricing?.prompt || '0'),
+        output_cost_per_token: parseFloat(entry.pricing?.completion || '0'),
         supports_reasoning: entry.capabilities?.supports_reasoning || false,
         supports_vision: entry.capabilities?.supports_vision || false,
         supports_tools: entry.capabilities?.supports_function_calling || false,
