@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { config } from '../config.js';
 import { getModelRegistry } from '../lib/model-registry.js';
 import { Lang, T, t, tCall, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderRichFooter } from './home_shared.js';
 
@@ -74,7 +75,7 @@ document.addEventListener('DOMContentLoaded', loadRankings);
 
 function renderRankingsPage(lang: Lang, modelCount: number): string {
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'section_rankings')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'rankings')}
-${renderAuthModal(lang)}
+${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">
 
@@ -91,7 +92,7 @@ ${renderAuthModal(lang)}
 </div>
 
 ${renderRichFooter(lang, modelCount)}
-<script>${renderSharedJS(lang)}${renderRankingsJS(lang)}</script></body></html>`;
+<script>${renderSharedJS(lang, config.emailOtpEnabled)}${renderRankingsJS(lang)}</script></body></html>`;
 }
 
 // Accept-header routing: HTML for browsers, passthrough JSON otherwise

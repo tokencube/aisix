@@ -255,6 +255,13 @@ authRoutes.post('/auth/otp/verify', async (c) => {
 
     await pgPool.query('DELETE FROM otp_codes WHERE email_hash = $1', [emailHash]);
 
+    if (config.emailOtpEnabled) {
+      await pgPool.query(
+        'UPDATE users SET activated = TRUE WHERE agent_id = $1 AND activated = FALSE',
+        [record.agent_id],
+      );
+    }
+
     const token = issueSessionToken(record.agent_id);
 
     logger.info(`OTP verified for ${email} → agent ${record.agent_id}`);

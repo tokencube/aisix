@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { config } from '../config.js';
 import { getModelRegistry } from '../lib/model-registry.js';
 import { Lang, t, tCall, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderRichFooter } from './home_shared.js';
 
@@ -125,7 +126,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function renderBillingPage(lang: Lang, modelCount: number): string {
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'section_billing')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'billing')}
-${renderAuthModal(lang)}
+${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">
 
@@ -147,7 +148,7 @@ ${renderAuthModal(lang)}
 </div>
 
 ${renderRichFooter(lang, modelCount)}
-<script>${renderSharedJS(lang)}${renderBillingJS(lang)}</script></body></html>`;
+<script>${renderSharedJS(lang, config.emailOtpEnabled)}${renderBillingJS(lang)}</script></body></html>`;
 }
 
 billingPageRoutes.get('/billing', (c) => {

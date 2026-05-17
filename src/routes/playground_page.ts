@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { config } from '../config.js';
 import { getModelRegistry } from '../lib/model-registry.js';
 import { Lang, t, tCall, POPULAR_MODELS, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderModelDataJS, renderRichFooter } from './home_shared.js';
 
@@ -194,7 +195,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
 function renderPlaygroundPage(lang: Lang, modelCount: number): string {
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'section_playground')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'playground')}
-${renderAuthModal(lang)}
+${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">
 
@@ -242,7 +243,7 @@ ${renderAuthModal(lang)}
 </div>
 
 ${renderRichFooter(lang, modelCount)}
-<script>${renderSharedJS(lang)}${renderModelDataJS()}${renderPlaygroundJS(lang)}</script></body></html>`;
+<script>${renderSharedJS(lang, config.emailOtpEnabled)}${renderModelDataJS()}${renderPlaygroundJS(lang)}</script></body></html>`;
 }
 
 playgroundRoutes.get('/playground', (c) => {

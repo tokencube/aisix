@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { config } from '../config.js';
 import { getModelRegistry } from '../lib/model-registry.js';
 import { Lang, T, t, tCall, POPULAR_MODELS, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS, renderModelDataJS, renderRichFooter } from './home_shared.js';
 
@@ -133,7 +134,7 @@ function renderHomePage(lang: Lang, modelCount: number, providerCount: number): 
   const freeLabel = lang === 'zh' ? '免费模型' : 'Free Models';
 
   return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
-${renderAuthModal(lang)}
+${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="hero">
   <h1>${t(lang, 'hero_title')}</h1>
@@ -181,7 +182,7 @@ ${renderAuthModal(lang)}
 </div>
 
 ${renderRichFooter(lang, modelCount)}
-<script>${renderSharedJS(lang)}${renderModelDataJS()}${renderHomeJS(lang)}</script></body></html>`;
+<script>${renderSharedJS(lang, config.emailOtpEnabled)}${renderModelDataJS()}${renderHomeJS(lang)}</script></body></html>`;
 }
 
 homeRoutes.get('/', (c) => {

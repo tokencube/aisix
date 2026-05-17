@@ -46,6 +46,9 @@ export const config = {
     testWebhookSecret: process.env.STRIPE_TEST_WEBHOOK_SECRET || '',
   },
 
+  /** Enable email OTP for auth (default false = password-only internal test mode) */
+  emailOtpEnabled: process.env.EMAIL_OTP_ENABLED === 'true',
+
   /** New user welcome credit in USD cents (e.g. 300 = $3.00) */
   welcomeCreditCents: parseInt(process.env.WELCOME_CREDIT_CENTS || '300', 10),
 };

@@ -57,12 +57,17 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     modal_signin: '登录',
     modal_signup: '注册',
     label_email: '邮箱',
+    label_password: '密码',
     label_otp: '验证码',
     email_placeholder: 'you@example.com',
+    password_placeholder: '至少 8 位密码',
     otp_placeholder: '6 位验证码',
     send_code: '发送验证码',
+    signin_button: '登录',
+    register_button: '注册',
     register_signin: '注册并登录',
     otp_hint: '收到验证码后填入，再次点击发送验证码。',
+    activation_pending: '注册成功！账户待管理员激活。',
     sending: '发送中...',
     verifying: '验证中...',
     code_sent: '验证码已发送！请查看邮箱。',
@@ -74,7 +79,7 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     fill_required: 'API 密钥和消息不能为空。',
     streaming: '流式输出中...',
     thinking: '思考中...',
-    footer: (n: number) => `Router — AI 模型网关 · 兼容 OpenAI API · ${n.toLocaleString()} 个模型`,
+    footer: (n: number) => `ZeroRouter — AI 模型网关 · 兼容 OpenAI API · ${n.toLocaleString()} 个模型`,
     combo_loading: '正在加载模型...',
     combo_no_results: '未找到匹配模型',
     combo_popular: '热门',
@@ -147,12 +152,17 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     modal_signin: 'Sign In',
     modal_signup: 'Sign Up',
     label_email: 'Email',
+    label_password: 'Password',
     label_otp: 'OTP Code',
     email_placeholder: 'you@example.com',
+    password_placeholder: 'Minimum 8 characters',
     otp_placeholder: '6-digit code',
     send_code: 'Send Code',
+    signin_button: 'Sign In',
+    register_button: 'Register',
     register_signin: 'Register & Sign In',
     otp_hint: 'After receiving the code, fill it in and press "Send Code" again.',
+    activation_pending: 'Registered! Pending admin activation.',
     sending: 'Sending...',
     verifying: 'Verifying...',
     code_sent: 'Code sent! Check your email.',
@@ -164,7 +174,7 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     fill_required: 'API Key and message are required.',
     streaming: 'Streaming...',
     thinking: 'Thinking...',
-    footer: (n: number) => `Router — AI Model Gateway · OpenAI-compatible API · ${n.toLocaleString()} models`,
+    footer: (n: number) => `ZeroRouter — AI Model Gateway · OpenAI-compatible API · ${n.toLocaleString()} models`,
     combo_loading: 'Loading models...',
     combo_no_results: 'No models found',
     combo_popular: 'Popular',
@@ -369,7 +379,7 @@ export function renderNav(lang: Lang, activePage: string): string {
 <nav>
   <a href="/" class="nav-brand">
     <svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.6"/><rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3"/><rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.8"/></svg>
-    Router
+    ZeroRouter
   </a>
   <div class="nav-links">
     <a href="/"${active('models')}>${t(lang, 'nav_models')}</a>
@@ -386,7 +396,8 @@ export function renderNav(lang: Lang, activePage: string): string {
 </nav>`;
 }
 
-export function renderAuthModal(lang: Lang): string {
+export function renderAuthModal(lang: Lang, emailOtpEnabled: boolean): string {
+  const otpClass = emailOtpEnabled ? '' : ' style="display:none"';
   return /* html */ `
 <div class="modal-overlay" id="modal-overlay">
   <div class="modal-box">
@@ -396,19 +407,21 @@ export function renderAuthModal(lang: Lang): string {
       <button class="tab" id="tab-register-btn" onclick="switchAuthTab('register')">${t(lang, 'modal_signup')}</button>
     </div>
     <div id="tab-login">
-      <form onsubmit="sendOtp(event)">
+      <form onsubmit="handleLogin(event)">
         <div class="form-group"><label>${t(lang, 'label_email')}</label><input name="email" type="email" placeholder="${t(lang, 'email_placeholder')}" required></div>
-        <div class="form-group otp-group" style="display:none"><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6"></div>
-        <button type="submit">${t(lang, 'send_code')}</button>
+        <div class="form-group"><label>${t(lang, 'label_password')}</label><input name="password" type="password" placeholder="${t(lang, 'password_placeholder')}" required minlength="8"></div>
+        <div class="form-group otp-group"${otpClass}><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6"></div>
+        <button type="submit" class="btn-submit">${t(lang, emailOtpEnabled ? 'send_code' : 'signin_button')}</button>
         <div class="msg"></div>
       </form>
-      <div style="margin-top:14px;font-size:12px;color:var(--text-dim)">${t(lang, 'otp_hint')}</div>
+      ${emailOtpEnabled ? `<div style="margin-top:14px;font-size:12px;color:var(--text-dim)">${t(lang, 'otp_hint')}</div>` : ''}
     </div>
     <div id="tab-register" style="display:none">
-      <form onsubmit="sendOtp(event)">
+      <form onsubmit="handleRegister(event)">
         <div class="form-group"><label>${t(lang, 'label_email')}</label><input name="email" type="email" placeholder="${t(lang, 'email_placeholder')}" required></div>
-        <div class="form-group otp-group" style="display:none"><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6" required></div>
-        <button type="submit">${t(lang, 'register_signin')}</button>
+        <div class="form-group"><label>${t(lang, 'label_password')}</label><input name="password" type="password" placeholder="${t(lang, 'password_placeholder')}" required minlength="8"></div>
+        <div class="form-group otp-group"${otpClass}><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6"></div>
+        <button type="submit" class="btn-submit">${t(lang, emailOtpEnabled ? 'send_code' : 'register_button')}</button>
         <div class="msg"></div>
       </form>
     </div>
@@ -417,7 +430,7 @@ export function renderAuthModal(lang: Lang): string {
 }
 
 // Shared JS: auth modal + language toggle
-export function renderSharedJS(lang: Lang): string {
+export function renderSharedJS(lang: Lang, emailOtpEnabled: boolean): string {
   return /* js */ `
 function toggleLang() {
   const next = LANG === 'zh' ? 'en' : 'zh';
@@ -425,6 +438,7 @@ function toggleLang() {
   window.location.search = '?lang=' + next;
 }
 const LANG = '${lang}';
+const EMAIL_OTP_ENABLED = ${emailOtpEnabled ? 'true' : 'false'};
 
 // Auth Modal
 function openModal(tab) {
@@ -447,35 +461,82 @@ function switchAuthTab(tab) {
     document.getElementById('tab-login').style.display = 'none';
   }
 }
+
+function saveSession(token) {
+  localStorage.setItem('router-session', token);
+}
+
+// Password login (default mode)
+async function handleLogin(ev) {
+  ev.preventDefault();
+  const form = ev.target, email = form.email.value, password = form.password.value;
+  if (!email || !password) return;
+  const el = form.querySelector('.msg');
+  el.textContent = ${JSON.stringify(t(lang, 'verifying'))}; el.className = 'msg';
+
+  try {
+    const r = await fetch('/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    const d = await r.json();
+    if (r.ok) {
+      saveSession(d.data.token);
+      el.textContent = ${JSON.stringify(t(lang, 'login_success_prefix'))} + d.data.token?.slice(0, 20) + ${JSON.stringify(t(lang, 'login_success_suffix'))}; el.className = 'msg ok';
+      setTimeout(() => { closeModal(); if (typeof loadBilling === 'function') { loadBilling(); loadBalance(); } }, 800);
+    } else {
+      el.textContent = d.error?.message || 'Login failed'; el.className = 'msg err';
+    }
+  } catch (e) { el.textContent = ${JSON.stringify(t(lang, 'network_error'))}; el.className = 'msg err'; }
+}
+
+// Password register (default mode)
+async function handleRegister(ev) {
+  ev.preventDefault();
+  const form = ev.target, email = form.email.value, password = form.password.value;
+  if (!email || !password) return;
+  const el = form.querySelector('.msg');
+  el.textContent = ${JSON.stringify(t(lang, 'sending'))}; el.className = 'msg';
+
+  try {
+    const r = await fetch('/v1/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    const d = await r.json();
+    if (r.ok) {
+      saveSession(d.data.token);
+      el.textContent = ${JSON.stringify(t(lang, 'activation_pending'))}; el.className = 'msg ok';
+    } else {
+      el.textContent = d.error?.message || 'Registration failed'; el.className = 'msg err';
+    }
+  } catch (e) { el.textContent = ${JSON.stringify(t(lang, 'network_error'))}; el.className = 'msg err'; }
+}
+
+// OTP flow (when EMAIL_OTP_ENABLED is true)
 async function sendOtp(ev) {
   ev.preventDefault();
-  const form=ev.target, email=form.email.value;
-  if(!email) return;
-  const el=form.querySelector('.msg');
-  el.textContent=${JSON.stringify(t(lang, 'sending'))}; el.className='msg';
+  const form = ev.target, email = form.email.value;
+  if (!email) return;
+  const el = form.querySelector('.msg');
+  el.textContent = ${JSON.stringify(t(lang, 'sending'))}; el.className = 'msg';
   try {
-    const r=await fetch('/v1/auth/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
-    const d=await r.json();
-    if(r.ok){el.textContent=${JSON.stringify(t(lang, 'code_sent'))};el.className='msg ok';form.querySelector('.otp-group').style.display='block'; form.onsubmit=verifyOtp;}
-    else {el.textContent=d.error?.message||'Failed';el.className='msg err';}
-  } catch(e) {el.textContent=${JSON.stringify(t(lang, 'network_error'))};el.className='msg err';}
+    const r = await fetch('/v1/auth/otp/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) });
+    const d = await r.json();
+    if (r.ok) { el.textContent = ${JSON.stringify(t(lang, 'code_sent'))}; el.className = 'msg ok'; form.querySelector('.otp-group').style.display = 'block'; form.onsubmit = verifyOtp; }
+    else { el.textContent = d.error?.message || 'Failed'; el.className = 'msg err'; }
+  } catch (e) { el.textContent = ${JSON.stringify(t(lang, 'network_error'))}; el.className = 'msg err'; }
 }
 async function verifyOtp(ev) {
   ev.preventDefault();
-  const form=ev.target, email=form.email.value, code=form.code.value;
-  if(!email||!code) return;
-  const el=form.querySelector('.msg');
-  el.textContent=${JSON.stringify(t(lang, 'verifying'))}; el.className='msg';
+  const form = ev.target, email = form.email.value, code = form.code.value;
+  if (!email || !code) return;
+  const el = form.querySelector('.msg');
+  el.textContent = ${JSON.stringify(t(lang, 'verifying'))}; el.className = 'msg';
   try {
-    const r=await fetch('/v1/auth/otp/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,code})});
-    const d=await r.json();
-    if(r.ok){
-      localStorage.setItem('router-session', d.data.token);
-      el.textContent=${JSON.stringify(t(lang, 'login_success_prefix'))}+d.data.token?.slice(0,20)+${JSON.stringify(t(lang, 'login_success_suffix'))};el.className='msg ok';
-      setTimeout(() => { closeModal(); if(typeof loadBilling==='function'){loadBilling();loadBalance();} }, 800);
+    const r = await fetch('/v1/auth/otp/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, code }) });
+    const d = await r.json();
+    if (r.ok) {
+      saveSession(d.data.token);
+      el.textContent = ${JSON.stringify(t(lang, 'login_success_prefix'))} + d.data.token?.slice(0, 20) + ${JSON.stringify(t(lang, 'login_success_suffix'))}; el.className = 'msg ok';
+      setTimeout(() => { closeModal(); if (typeof loadBilling === 'function') { loadBilling(); loadBalance(); } }, 800);
     }
-    else {el.textContent=d.error?.message||'Verification failed';el.className='msg err';}
-  } catch(e) {el.textContent=${JSON.stringify(t(lang, 'network_error'))};el.className='msg err';}
+    else { el.textContent = d.error?.message || 'Verification failed'; el.className = 'msg err'; }
+  } catch (e) { el.textContent = ${JSON.stringify(t(lang, 'network_error'))}; el.className = 'msg err'; }
 }
 document.addEventListener('click', (e) => {
   const ov = document.getElementById('modal-overlay');

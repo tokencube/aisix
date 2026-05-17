@@ -53,6 +53,9 @@ app.route('/', playgroundRoutes);
 app.route('/', rankingsPageRoutes);
 app.route('/', billingPageRoutes);
 
+// ── Docs redirect ────────────────────────────────────────────
+app.get('/docs', (c) => c.redirect('/playground'));
+
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
