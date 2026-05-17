@@ -5,3 +5,4 @@ dist/
 .DS_Store
 infra/cloudflared-token.json
 infra/cloudflared-tunnel-token.txt
+cloudflared/credentials.json

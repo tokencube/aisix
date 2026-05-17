@@ -1,0 +1,8 @@
+tunnel: 83ae2c72-27b9-416e-97ff-f880a19ce53b
+credentials-file: /home/nobody/.cloudflared/credentials.json
+no-autoupdate: true
+
+ingress:
+  - hostname: router.zmail.bot
+    service: http://router:8787
+  - service: http_status:404

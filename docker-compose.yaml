@@ -84,6 +84,18 @@ services:
       timeout: 3s
       retries: 5
 
+  cloudflared:
+    image: cloudflare/cloudflared:2025.6.1
+    container_name: router-cloudflared
+    command: tunnel --config /etc/cloudflared/config.yml run
+    volumes:
+      - ./cloudflared/config.yml:/etc/cloudflared/config.yml:ro
+      - ./cloudflared/credentials.json:/home/nobody/.cloudflared/credentials.json:ro
+    depends_on:
+      router:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
   redisdata:
