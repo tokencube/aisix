@@ -54,7 +54,7 @@ function makeChatCompletion(
   };
 }
 
-function isRetryableError(error?: string): boolean {
+export function isRetryableError(error?: string): boolean {
   if (!error) return false;
   if (/\b(429|502|503)\b/.test(error)) return true;
   if (/timeout|fetch failed|network|abort/i.test(error)) return true;
@@ -62,7 +62,7 @@ function isRetryableError(error?: string): boolean {
 }
 
 /** Map provider error messages to OpenAI-standard error codes */
-function mapErrorCode(error: string, status: number): string {
+export function mapErrorCode(error: string, status: number): string {
   if (status === 429 || /429|rate.?limit/i.test(error)) return 'rate_limit_exceeded';
   if (status === 502 || status === 503 || /502|503/i.test(error)) return 'server_error';
   if (status === 400) return 'invalid_request_error';
