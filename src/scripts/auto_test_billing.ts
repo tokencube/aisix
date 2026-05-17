@@ -166,13 +166,13 @@ async function main() {
     const voucherCode = `TEST${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const { status, data } = await api('POST', '/v1/billing/voucher/create', {
       code: voucherCode,
-      amount: 1, // 1 RMB = ~0.14 USD (use yuan for display)
+      amount_usd: 1, // $1 USD minimum voucher
       max_uses: 1,
     }, ADMIN_TOKEN);
 
     if (status === 200 && data.success) {
       user.voucherCode = voucherCode;
-      addLog(`  ✓ Voucher ${voucherCode} (1 RMB) for ${user.email}`);
+      addLog(`  ✓ Voucher ${voucherCode} ($1 USD) for ${user.email}`);
     } else {
       addLog(`  ✗ Voucher creation failed for ${user.email}: ${status} ${JSON.stringify(data)}`);
     }
@@ -215,8 +215,8 @@ async function main() {
 
     if (status === 200) {
       user.status = 'voucher_redeemed';
-      user.balanceAfterRedeem = data.balance;
-      addLog(`  ✓ ${user.email} redeemed ${user.voucherCode}: balance $${data.balance}`);
+      user.balanceAfterRedeem = data.balance_usd;
+      addLog(`  ✓ ${user.email} redeemed ${user.voucherCode}: balance $${data.balance_usd}`);
     } else {
       addLog(`  ✗ ${user.email} redeem failed: ${status} ${JSON.stringify(data)}`);
     }
@@ -231,7 +231,7 @@ async function main() {
 
     const { status, data } = await api('GET', '/v1/billing/balance', undefined, user.token);
     if (status === 200) {
-      addLog(`  ${user.email}: $${data.balance} (cents: ${data.balance_cents})`);
+      addLog(`  ${user.email}: $${data.balance_usd} (cents: ${data.balance_cents})`);
     } else {
       addLog(`  ${user.email}: balance check failed: ${status}`);
     }
