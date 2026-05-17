@@ -73,7 +73,18 @@ export function getModelRegistry(): Record<string, ModelSpec> {
   try {
     const path = resolve(__dirname, '../data/models.json');
     registry = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, ModelSpec>;
-    return registry!;
+
+    // Merge models-custom.json overlay at runtime so custom entries take effect
+    // without requiring a sync-models.ts build step.
+    try {
+      const customPath = resolve(__dirname, '../data/models-custom.json');
+      const custom = JSON.parse(readFileSync(customPath, 'utf-8')) as Record<string, Partial<ModelSpec>>;
+      for (const [id, override] of Object.entries(custom)) {
+        registry[id] = { ...registry[id], ...override } as ModelSpec;
+      }
+    } catch { /* custom overlay optional */ }
+
+    return registry;
   } catch {
     return {};
   }
