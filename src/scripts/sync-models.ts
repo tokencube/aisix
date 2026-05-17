@@ -50,6 +50,7 @@ interface ModelSpec {
   output_cost_per_token: number;
   cache_read_input_token_cost?: number;
   cache_creation_input_token_cost?: number;
+  created?: number;
   supports_reasoning: boolean;
   supports_streaming: boolean;
   supports_tools: boolean;
@@ -118,6 +119,7 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
     display_name: makeDisplayName(id, m.litellm_provider || provider),
     litellm_provider: m.litellm_provider,
     mode: 'chat',
+    created: Math.floor(Date.now() / 1000),
     max_tokens: maxInput,
     max_input_tokens: maxInput,
     max_output_tokens: maxOutput,
@@ -186,6 +188,7 @@ async function main() {
       merged[id] = {
         name: id,
         mode: 'chat',
+        created: Math.floor(Date.now() / 1000),
         max_tokens: 4096,
         max_input_tokens: 4096,
         max_output_tokens: 4096,
@@ -201,16 +204,21 @@ async function main() {
     console.log(`  ${id}: custom overlay applied`);
   }
 
-  // Preserve our hand-curated entries that aren't in LiteLLM and aren't custom overrides
+  // Preserve original created timestamps + hand-curated entries not in LiteLLM
   const existingPath = MODELS_PATH;
   if (existsSync(existingPath)) {
     const existing = JSON.parse(readFileSync(existingPath, 'utf-8')) as Record<string, ModelSpec>;
+    let preservedCreated = 0;
     for (const [id, spec] of Object.entries(existing)) {
-      if (!merged[id] && !custom[id]) {
-        merged[id] = spec;
+      if (merged[id]) {
+        // Preserve original created timestamp for models that already existed
+        if (spec.created) { merged[id].created = spec.created; preservedCreated++; }
+      } else if (!custom[id]) {
+        merged[id] = { ...spec, created: spec.created || Math.floor(Date.now() / 1000) };
         console.log(`  ${id}: preserved from existing (not in LiteLLM)`);
       }
     }
+    if (preservedCreated > 0) console.log(`Preserved created timestamps for ${preservedCreated} existing models`);
   }
 
   const count = Object.keys(merged).length;
