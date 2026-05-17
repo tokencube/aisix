@@ -14,6 +14,7 @@ import { meRoutes } from './routes/me.js';
 import { logRoutes } from './routes/logs.js';
 import { rankingRoutes } from './routes/rankings.js';
 import { adminRoutes } from './routes/admin.js';
+import { anthropicRoutes } from './routes/anthropic.js';
 import { sha256hex } from './lib/sha256.js';
 
 const app = new Hono();
@@ -58,6 +59,7 @@ protectedRoutes.route('/', meRoutes);
 protectedRoutes.route('/', logRoutes);
 protectedRoutes.route('/', rankingRoutes);
 protectedRoutes.route('/', adminRoutes);
+protectedRoutes.route('/', anthropicRoutes);
 app.route('/v1', protectedRoutes);
 
 // ── Start ───────────────────────────────────────────────────

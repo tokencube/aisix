@@ -23,9 +23,12 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
     return next();
   }
 
-  // 2. zb_ API key (user auth)
-  if (auth.startsWith('Bearer zb_') && auth.length === 75) {
-    const keyHash = sha256hex(auth.slice(7));
+  // 2. x-api-key header (Anthropic-compatible auth)
+  const xApiKey = c.req.header('x-api-key') || '';
+  const apiKeyRaw = xApiKey || (auth.startsWith('Bearer ') ? auth.slice(7) : '');
+
+  if (apiKeyRaw) {
+    const keyHash = sha256hex(apiKeyRaw);
     try {
       const { rows } = await pgPool.query<{ agent_id: string; revoked_at: string | null }>(
         'SELECT agent_id, revoked_at FROM api_keys WHERE key_hash = $1',

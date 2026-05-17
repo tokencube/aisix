@@ -7,7 +7,7 @@ interface CfChatResponse {
   object: string;
   created: number;
   model: string;
-  choices: { index: number; message: { role: string; content: string }; finish_reason: string }[];
+  choices: { index: number; message: { role: string; content: string; reasoning_content?: string }; finish_reason: string }[];
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }
 
@@ -47,14 +47,15 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
 
     const json = (await res.json()) as CfChatResponse;
     const choice = json.choices?.[0];
-    if (!choice?.message?.content) {
+    const content = choice?.message?.content || choice?.message?.reasoning_content || '';
+    if (!content) {
       return { success: false, error: 'Empty response from CF AIGW', latency_ms: latency };
     }
 
     return {
       success: true,
       data: {
-        content: choice.message.content,
+        content,
         model: json.model || req.model,
         usage: json.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
       },

@@ -63,11 +63,11 @@ export function calcModelCost(
   return promptTokens * m.input_cost_per_token + completionTokens * m.output_cost_per_token;
 }
 
-/** Get the routing provider name for a model. Falls back to litellm_provider if provider is absent. */
+/** Get the routing provider name for a model. Only returns explicitly configured providers. */
 export function getModelProvider(modelId: string): string | undefined {
   const m = getModel(modelId);
   if (!m) return undefined;
-  return m.provider || m.litellm_provider;
+  return m.provider || undefined;
 }
 
 /** Reload registry from disk (for hot-reload / testing) */

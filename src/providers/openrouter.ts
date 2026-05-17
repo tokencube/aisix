@@ -10,6 +10,11 @@ interface OrChatResponse {
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }
 
+function upstreamModel(modelId: string): string {
+  // Strip openrouter/ prefix — OpenRouter API expects provider/model
+  return modelId.replace(/^openrouter\//, '');
+}
+
 const BASE = 'https://openrouter.ai/api/v1';
 
 function apiKey(): string {
@@ -32,7 +37,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
         'HTTP-Referer': 'https://router.zmail.bot',
       },
       body: JSON.stringify({
-        model: req.model,
+        model: upstreamModel(req.model),
         messages: req.messages,
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
@@ -49,7 +54,8 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
 
     const json = (await res.json()) as OrChatResponse;
     const choice = json.choices?.[0];
-    if (!choice?.message?.content) {
+    const content = choice?.message?.content;
+    if (!content) {
       return { success: false, error: 'Empty response from OpenRouter', latency_ms: latency };
     }
 
@@ -85,7 +91,7 @@ async function chatStream(req: ChatRequest): Promise<Response> {
         'HTTP-Referer': 'https://router.zmail.bot',
       },
       body: JSON.stringify({
-        model: req.model,
+        model: upstreamModel(req.model),
         messages: req.messages,
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
