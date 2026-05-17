@@ -31,18 +31,26 @@ async function checkRateLimit(agentId: string): Promise<boolean> {
   return count <= 1000;
 }
 
-function makeChatCompletion(result: { content: string; model: string; usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } }) {
+function makeChatCompletion(
+  result: { content: string; model: string; usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number }; provider?: string },
+  userModel: string,
+) {
   return {
     id: `chatcmpl-${Date.now()}`,
     object: 'chat.completion',
     created: Math.floor(Date.now() / 1000),
-    model: result.model,
+    model: userModel,
     choices: [{
       index: 0,
-      message: { role: 'assistant', content: result.content },
-      finish_reason: 'stop',
+      message: { role: 'assistant' as const, content: result.content },
+      finish_reason: 'stop' as const,
     }],
-    usage: result.usage,
+    usage: {
+      prompt_tokens: result.usage.prompt_tokens,
+      completion_tokens: result.usage.completion_tokens,
+      total_tokens: result.usage.total_tokens,
+    },
+    ...(result.provider ? { provider: result.provider } : {}),
   };
 }
 
@@ -51,6 +59,18 @@ function isRetryableError(error?: string): boolean {
   if (/\b(429|502|503)\b/.test(error)) return true;
   if (/timeout|fetch failed|network|abort/i.test(error)) return true;
   return false;
+}
+
+/** Map provider error messages to OpenAI-standard error codes */
+function mapErrorCode(error: string, status: number): string {
+  if (status === 429 || /429|rate.?limit/i.test(error)) return 'rate_limit_exceeded';
+  if (status === 502 || status === 503 || /502|503/i.test(error)) return 'server_error';
+  if (status === 400) return 'invalid_request_error';
+  if (status === 401) return 'authentication_error';
+  if (status === 402) return 'insufficient_quota';
+  if (status === 403) return 'permission_denied';
+  if (status === 404) return 'not_found';
+  return 'server_error';
 }
 
 async function resolveAndCall(body: ChatRequestBody) {
@@ -186,13 +206,15 @@ chatRoutes.post('/chat/completions', async (c) => {
       reasoning_effort: body.reasoning_effort,
     });
     if (!result.success) {
-      return c.json({ error: { message: result.error || 'LLM call failed', code: 502 } }, 502);
+      const msg = result.error || 'LLM call failed';
+      return c.json({ error: { message: msg, code: mapErrorCode(msg, 502) } }, 502);
     }
     return c.json(makeChatCompletion({
       content: result.data!.content,
       model: result.data!.model,
       usage: result.data!.usage,
-    }));
+      provider: 'cf-aigw',
+    }, body.model));
   }
 
   // ── Router mode ──
@@ -254,7 +276,9 @@ chatRoutes.post('/chat/completions', async (c) => {
         status: 'error',
         error_message: `${providerName} ${upstream.status}: ${text.slice(0, 500)}`,
       });
-      return c.json({ error: { message: `${providerName} ${upstream.status}: ${text}`, code: 502 } }, 502);
+      const errMsg = `${providerName} ${upstream.status}: ${text}`;
+      const errCode = mapErrorCode(errMsg, upstream.status);
+      return c.json({ error: { message: errMsg, code: errCode } }, upstream.status >= 400 ? (upstream.status as 400 | 401 | 402 | 403 | 404 | 429 | 500 | 502 | 503) : 502);
     }
 
     // Stream succeeded — estimate cost from max_tokens (conservative: charge full output)
@@ -307,7 +331,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       status: 'error',
       error_message: resolved.error?.message || 'Unknown error',
     });
-    return c.json(resolved.error, resolved.status as 400 | 502);
+    return c.json({ error: { message: resolved.error?.message || 'Unknown error', code: mapErrorCode(resolved.error?.message || '', resolved.status || 502) } }, resolved.status as 400 | 402 | 429 | 502);
   }
 
   const cost = calcModelCost(
@@ -317,6 +341,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   );
 
   c.res.headers.set('X-Usage-Cost', cost.toFixed(8));
+  if (resolved.provider) c.res.headers.set('X-Provider', resolved.provider);
 
   if (cost > 0 && authUser.auth_method !== 'router_token') {
     const costCents = Math.round(cost * 100);
@@ -338,5 +363,5 @@ chatRoutes.post('/chat/completions', async (c) => {
     status: 'success',
   });
 
-  return c.json(makeChatCompletion(resolved));
+  return c.json(makeChatCompletion(resolved, body.model));
 });
