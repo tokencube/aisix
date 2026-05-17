@@ -24,6 +24,35 @@ export interface ModelInfo {
   name?: string;
   created?: number;
   owned_by?: string;
+  context_length?: number;
+  description?: string;
+  architecture?: {
+    modality?: string;
+    input_modalities?: string[];
+    output_modalities?: string[];
+    tokenizer?: string;
+  };
+  capabilities?: {
+    supports_reasoning?: boolean;
+    supports_streaming?: boolean;
+    supports_function_calling?: boolean;
+    supports_json_mode?: boolean;
+    supports_vision?: boolean;
+  };
+  pricing?: {
+    prompt?: string;
+    completion?: string;
+    per_call?: string;
+    image?: string;
+    input_cache_read?: string;
+    input_cache_write?: string;
+  };
+  top_provider?: {
+    context_length?: number;
+    max_completion_tokens?: number;
+  };
+  per_request_limits?: { max_tokens?: number; max_prompt_tokens?: number } | null;
+  supported_parameters?: string[];
 }
 
 export interface Provider {

@@ -130,8 +130,32 @@ modelRoutes.get('/models', async (c) => {
           models.push({
             id: lm.id,
             object: 'model',
-            created: lm.created || 0,
+            created: lm.created || Math.floor(Date.now() / 1000),
             owned_by: lm.owned_by || name,
+            name: lm.name,
+            description: lm.description,
+            context_length: lm.context_length,
+            architecture: lm.architecture ? {
+              modality: lm.architecture.modality || 'text->text',
+              input_modalities: lm.architecture.input_modalities || ['text'],
+              output_modalities: lm.architecture.output_modalities || ['text'],
+              tokenizer: lm.architecture.tokenizer,
+            } : { modality: 'text->text', input_modalities: ['text'], output_modalities: ['text'] },
+            capabilities: lm.capabilities || {},
+            pricing: lm.pricing ? {
+              prompt: lm.pricing.prompt || '0',
+              completion: lm.pricing.completion || '0',
+              per_call: lm.pricing.per_call,
+              image: lm.pricing.image,
+              input_cache_read: lm.pricing.input_cache_read,
+              input_cache_write: lm.pricing.input_cache_write,
+            } : { prompt: '0', completion: '0' },
+            top_provider: lm.top_provider ? {
+              context_length: lm.top_provider.context_length || 4096,
+              max_completion_tokens: lm.top_provider.max_completion_tokens || 4096,
+            } : { context_length: 4096, max_completion_tokens: 4096 },
+            per_request_limits: lm.per_request_limits ?? null,
+            supported_parameters: lm.supported_parameters,
           });
         }
       }
