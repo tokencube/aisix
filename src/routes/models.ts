@@ -48,17 +48,33 @@ let cachedModels: { object: string; data: ModelEntry[] } | null = null;
 let cacheTs = 0;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
+function filterBySearch(models: ModelEntry[], q: string): ModelEntry[] {
+  const lower = q.toLowerCase();
+  return models.filter(m =>
+    m.id.toLowerCase().includes(lower) ||
+    (m.name?.toLowerCase().includes(lower)) ||
+    m.owned_by.toLowerCase().includes(lower) ||
+    (m.description?.toLowerCase().includes(lower))
+  );
+}
+
 modelRoutes.get('/models', async (c) => {
+  const search = c.req.query('search') || '';
+
   if (config.mode === 'passthrough') {
     const provider = getProvider('cf-aigw');
     if (provider) {
       const upstream = await provider.listModels();
-      if (upstream.length > 0) return c.json({ object: 'list', data: upstream });
+      if (upstream.length > 0) {
+        const data = search ? filterBySearch(upstream as ModelEntry[], search) : upstream;
+        return c.json({ object: 'list', data });
+      }
     }
   }
 
   if (cachedModels && (Date.now() - cacheTs) < CACHE_TTL_MS) {
-    return c.json(cachedModels);
+    if (!search) return c.json(cachedModels);
+    return c.json({ object: 'list', data: filterBySearch(cachedModels.data, search) });
   }
 
   const registry = getModelRegistry();
@@ -176,7 +192,8 @@ modelRoutes.get('/models', async (c) => {
     logger.warn('models: empty registry + no live models from any provider');
   }
 
-  return c.json(cachedModels);
+  const data = search ? filterBySearch(models, search) : models;
+  return c.json({ object: 'list', data });
 });
 
 function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: string) {
