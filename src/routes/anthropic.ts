@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { getModelRegistry, getModelProvider, getModel, calcModelCost } from '../lib/model-registry.js';
+import { getModelRegistry, getModelProvider, getModel, calcModelCost, isModelDisabled, isProviderDisabled } from '../lib/model-registry.js';
 import { getProvider } from '../providers/registry.js';
 import { getAuth } from '../middleware/auth.js';
 import { getRedis } from '../lib/redis.js';
@@ -135,6 +135,15 @@ anthropicRoutes.post('/messages', async (c) => {
   const resolvedModel = resolveAnthropicModel(body.model);
   if (!resolvedModel) {
     return c.json({ error: { type: 'invalid_request_error', message: `Unknown model: ${body.model}` } }, 400);
+  }
+
+  // Reject disabled models
+  if (isModelDisabled(resolvedModel)) {
+    return c.json({ error: { type: 'invalid_request_error', message: `Model is disabled: ${resolvedModel}` } }, 403);
+  }
+  const resolvedProvider = getModelProvider(resolvedModel);
+  if (resolvedProvider && isProviderDisabled(resolvedProvider)) {
+    return c.json({ error: { type: 'invalid_request_error', message: `Provider is disabled: ${resolvedProvider}` } }, 403);
   }
 
   const providerName = getModelProvider(resolvedModel) || 'cf-aigw';

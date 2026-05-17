@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { config } from '../config.js';
 import { pgPool } from '../db/pool.js';
 import { getProvider } from '../providers/registry.js';
-import { getModel, getModelProvider, calcModelCost } from '../lib/model-registry.js';
+import { getModel, getModelProvider, calcModelCost, isModelDisabled, isProviderDisabled } from '../lib/model-registry.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
@@ -152,6 +152,15 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   if (!body.model || !body.messages?.length) {
     return c.json({ error: { message: 'model and messages are required', code: 400 } }, 400);
+  }
+
+  // Reject disabled models early
+  if (isModelDisabled(body.model)) {
+    return c.json({ error: { message: `Model is disabled: ${body.model}`, code: 403 } }, 403);
+  }
+  const modelProvider = getModelProvider(body.model);
+  if (modelProvider && isProviderDisabled(modelProvider)) {
+    return c.json({ error: { message: `Provider is disabled: ${modelProvider}`, code: 403 } }, 403);
   }
 
   // ── Passthrough mode: proxy directly ──

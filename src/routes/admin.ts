@@ -4,6 +4,15 @@ import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
 import { getAuth } from '../middleware/auth.js';
+import {
+  getDisabledState,
+  disableModels,
+  enableModels,
+  disableProviders,
+  enableProviders,
+  isModelDisabled,
+  isProviderDisabled,
+} from '../lib/model-registry.js';
 
 export const adminRoutes = new Hono();
 
@@ -106,6 +115,93 @@ adminRoutes.post('/admin/failover/:provider', async (c) => {
     logger.error(`failover update failed: ${String(err)}`);
     return c.json({ error: { message: 'Failed to update provider state', code: 500 } }, 500);
   }
+});
+
+// ── Model disable/enable (persisted to JSON) ──────────────────
+
+// GET /v1/admin/models/disabled — list all disabled models and providers
+adminRoutes.get('/admin/models/disabled', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  const state = getDisabledState();
+  return c.json({ success: true, data: state });
+});
+
+// POST /v1/admin/models/disable — disable specific models
+adminRoutes.post('/admin/models/disable', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  let body: { models?: string[] };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+  if (!body.models?.length) {
+    return c.json({ error: { message: 'models array is required', code: 400 } }, 400);
+  }
+  const result = disableModels(body.models);
+  logger.info(`admin: disabled ${result.disabled.length} models: ${result.disabled.join(', ')}${result.already.length ? ` (${result.already.length} already disabled)` : ''}`);
+  return c.json({ success: true, data: result });
+});
+
+// POST /v1/admin/models/enable — re-enable specific models
+adminRoutes.post('/admin/models/enable', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  let body: { models?: string[] };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+  if (!body.models?.length) {
+    return c.json({ error: { message: 'models array is required', code: 400 } }, 400);
+  }
+  const result = enableModels(body.models);
+  logger.info(`admin: enabled ${result.enabled.length} models: ${result.enabled.join(', ')}${result.wasNotDisabled.length ? ` (${result.wasNotDisabled.length} were not disabled)` : ''}`);
+  return c.json({ success: true, data: result });
+});
+
+// POST /v1/admin/providers/disable — disable entire providers (all their models hidden)
+adminRoutes.post('/admin/providers/disable', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  let body: { providers?: string[] };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+  if (!body.providers?.length) {
+    return c.json({ error: { message: 'providers array is required', code: 400 } }, 400);
+  }
+  const result = disableProviders(body.providers);
+  logger.info(`admin: disabled ${result.disabled.length} providers: ${result.disabled.join(', ')}${result.already.length ? ` (${result.already.length} already disabled)` : ''}`);
+  return c.json({ success: true, data: result });
+});
+
+// POST /v1/admin/providers/enable — re-enable entire providers
+adminRoutes.post('/admin/providers/enable', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  let body: { providers?: string[] };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+  if (!body.providers?.length) {
+    return c.json({ error: { message: 'providers array is required', code: 400 } }, 400);
+  }
+  const result = enableProviders(body.providers);
+  logger.info(`admin: enabled ${result.enabled.length} providers: ${result.enabled.join(', ')}${result.wasNotDisabled.length ? ` (${result.wasNotDisabled.length} were not disabled)` : ''}`);
+  return c.json({ success: true, data: result });
 });
 
 // GET /v1/admin/providers — list all provider states

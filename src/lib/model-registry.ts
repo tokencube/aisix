@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -26,7 +26,28 @@ export interface ModelSpec {
   fallback_model?: string;
 }
 
+interface DisabledRegistry {
+  disabled_models: string[];
+  disabled_providers: string[];
+}
+
 let registry: Record<string, ModelSpec> | null = null;
+
+function disabledPath(): string {
+  return resolve(__dirname, '../data/models-disabled.json');
+}
+
+function loadDisabled(): DisabledRegistry {
+  try {
+    return JSON.parse(readFileSync(disabledPath(), 'utf-8')) as DisabledRegistry;
+  } catch {
+    return { disabled_models: [], disabled_providers: [] };
+  }
+}
+
+function saveDisabled(d: DisabledRegistry): void {
+  writeFileSync(disabledPath(), JSON.stringify(d, null, 2) + '\n');
+}
 
 export function getModelRegistry(): Record<string, ModelSpec> {
   if (registry) return registry;
@@ -40,16 +61,28 @@ export function getModelRegistry(): Record<string, ModelSpec> {
 }
 
 export function getModel(modelId: string): ModelSpec | undefined {
-  return getModelRegistry()[modelId];
+  const m = getModelRegistry()[modelId];
+  if (!m) return undefined;
+  if (isModelDisabled(modelId)) return undefined;
+  if (isProviderDisabled(m.provider)) return undefined;
+  return m;
 }
 
 export function getModelList(): { id: string }[] {
-  return Object.keys(getModelRegistry()).map((id) => ({ id }));
+  const d = loadDisabled();
+  const disabledSet = new Set(d.disabled_models);
+  const disabledProviders = new Set(d.disabled_providers);
+  return Object.entries(getModelRegistry())
+    .filter(([id, m]) => !disabledSet.has(id) && !disabledProviders.has(m.provider))
+    .map(([id]) => ({ id }));
 }
 
 export function getModelsByProvider(providerName: string): ModelSpec[] {
+  if (isProviderDisabled(providerName)) return [];
+  const d = loadDisabled();
+  const disabledSet = new Set(d.disabled_models);
   return Object.entries(getModelRegistry())
-    .filter(([_, m]) => m.provider === providerName)
+    .filter(([id, m]) => m.provider === providerName && !disabledSet.has(id))
     .map(([_, m]) => m);
 }
 
@@ -63,14 +96,104 @@ export function calcModelCost(
   return promptTokens * m.input_cost_per_token + completionTokens * m.output_cost_per_token;
 }
 
-/** Get the routing provider name for a model. Only returns explicitly configured providers. */
+/** Get the routing provider name for a model. Returns undefined if model or its provider is disabled. */
 export function getModelProvider(modelId: string): string | undefined {
-  const m = getModel(modelId);
+  const m = getModelRegistry()[modelId];
   if (!m) return undefined;
+  if (isModelDisabled(modelId)) return undefined;
+  if (isProviderDisabled(m.provider)) return undefined;
   return m.provider || undefined;
 }
 
 /** Reload registry from disk (for hot-reload / testing) */
 export function reloadModelRegistry(): void {
   registry = null;
+}
+
+// ── Disabled model/provider management ──
+
+export function isModelDisabled(modelId: string): boolean {
+  const d = loadDisabled();
+  return d.disabled_models.includes(modelId);
+}
+
+export function isProviderDisabled(providerName: string): boolean {
+  const d = loadDisabled();
+  return d.disabled_providers.includes(providerName);
+}
+
+export function getDisabledState(): DisabledRegistry {
+  return loadDisabled();
+}
+
+export function disableModels(modelIds: string[]): { disabled: string[]; already: string[] } {
+  const d = loadDisabled();
+  const disabled: string[] = [];
+  const already: string[] = [];
+  const set = new Set(d.disabled_models);
+  for (const id of modelIds) {
+    if (set.has(id)) {
+      already.push(id);
+    } else {
+      set.add(id);
+      disabled.push(id);
+    }
+  }
+  d.disabled_models = [...set].sort();
+  saveDisabled(d);
+  return { disabled, already };
+}
+
+export function enableModels(modelIds: string[]): { enabled: string[]; wasNotDisabled: string[] } {
+  const d = loadDisabled();
+  const set = new Set(d.disabled_models);
+  const enabled: string[] = [];
+  const wasNotDisabled: string[] = [];
+  for (const id of modelIds) {
+    if (set.has(id)) {
+      set.delete(id);
+      enabled.push(id);
+    } else {
+      wasNotDisabled.push(id);
+    }
+  }
+  d.disabled_models = [...set].sort();
+  saveDisabled(d);
+  return { enabled, wasNotDisabled };
+}
+
+export function disableProviders(providerNames: string[]): { disabled: string[]; already: string[] } {
+  const d = loadDisabled();
+  const disabled: string[] = [];
+  const already: string[] = [];
+  const set = new Set(d.disabled_providers);
+  for (const name of providerNames) {
+    if (set.has(name)) {
+      already.push(name);
+    } else {
+      set.add(name);
+      disabled.push(name);
+    }
+  }
+  d.disabled_providers = [...set].sort();
+  saveDisabled(d);
+  return { disabled, already };
+}
+
+export function enableProviders(providerNames: string[]): { enabled: string[]; wasNotDisabled: string[] } {
+  const d = loadDisabled();
+  const set = new Set(d.disabled_providers);
+  const enabled: string[] = [];
+  const wasNotDisabled: string[] = [];
+  for (const name of providerNames) {
+    if (set.has(name)) {
+      set.delete(name);
+      enabled.push(name);
+    } else {
+      wasNotDisabled.push(name);
+    }
+  }
+  d.disabled_providers = [...set].sort();
+  saveDisabled(d);
+  return { enabled, wasNotDisabled };
 }
