@@ -87,6 +87,45 @@ export async function runMigrations() {
     )
   `);
 
+  // ── Billing: cents-based balance ─────────────────────────
+  await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS balance_cents BIGINT NOT NULL DEFAULT 0`);
+  // Migrate existing balance_usd → balance_cents (one-time)
+  await pgPool.query(`
+    UPDATE users SET balance_cents = ROUND(balance_usd * 100)::BIGINT
+    WHERE balance_cents = 0 AND balance_usd > 0
+  `).catch(() => {});
+
+  // ── Transactions ledger (immutable, append-only audit trail) ──
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS transactions (
+      id BIGSERIAL PRIMARY KEY,
+      agent_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('credit','debit','voucher_credit','refund','welcome_credit')),
+      amount_cents BIGINT NOT NULL,
+      balance_after_cents BIGINT NOT NULL,
+      ref TEXT,
+      metadata JSONB DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pgPool.query(`
+    CREATE INDEX IF NOT EXISTS idx_tx_agent_id ON transactions(agent_id);
+    CREATE INDEX IF NOT EXISTS idx_tx_created_at ON transactions(created_at);
+  `);
+
+  // ── Voucher / coupon codes ───────────────────────────────
+  await pgPool.query(`
+    CREATE TABLE IF NOT EXISTS vouchers (
+      code TEXT PRIMARY KEY,
+      amount_cents BIGINT NOT NULL,
+      max_uses INT,
+      used_count INT NOT NULL DEFAULT 0,
+      expires_at TIMESTAMPTZ,
+      created_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+
   console.log('[db] Migrations complete');
 }
 

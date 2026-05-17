@@ -188,18 +188,18 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   // ── Router mode ──
 
-  // Balance check for non-internal calls
+  // Balance check for non-internal calls (uses cents for financial precision)
   if (authUser.auth_method !== 'router_token') {
-    const { rows: balRows } = await pgPool.query<{ balance_usd: number }>(
-      'SELECT balance_usd FROM users WHERE agent_id = $1',
+    const { rows: balRows } = await pgPool.query<{ balance_cents: number }>(
+      'SELECT balance_cents FROM users WHERE agent_id = $1',
       [callerAgentId],
     );
-    if (!balRows[0] || balRows[0].balance_usd <= 0) {
+    if (!balRows[0] || Number(balRows[0].balance_cents) <= 0) {
       return c.json({ error: { message: 'Insufficient balance. Top up to continue.', code: 402 } }, 402);
     }
   }
 
-  // Streaming path
+  // Streaming path — bill based on max_tokens estimate
   if (body.stream) {
     const providerName = getModelProvider(body.model);
     if (!providerName) {
@@ -210,6 +210,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       return c.json({ error: { message: `Provider not available: ${providerName}`, code: 502 } }, 502);
     }
 
+    const startTime = Date.now();
     const upstream = await provider.chatStream({
       model: body.model,
       messages: body.messages,
@@ -221,7 +222,42 @@ chatRoutes.post('/chat/completions', async (c) => {
     if (!upstream.ok && upstream.status !== 200) {
       const text = await upstream.text().catch(() => '');
       logger.error(`chat stream failed: ${upstream.status} ${text}`);
+
+      // Bill failed streams too — upstream may still charge
+      const maxTok = body.max_tokens || 4096;
+      const failCost = calcModelCost(body.model, 0, maxTok);
+      if (failCost > 0 && authUser.auth_method !== 'router_token') {
+        const failCostCents = Math.round(failCost * 100);
+        await pgPool.query(
+          'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+          [failCostCents, callerAgentId],
+        ).catch(() => {});
+      }
+      await insertLlmLog({
+        agent_id: callerAgentId,
+        model: body.model,
+        provider: providerName,
+        prompt_tokens: 0,
+        completion_tokens: maxTok,
+        total_tokens: maxTok,
+        cost_usd: failCost,
+        latency_ms: Date.now() - startTime,
+        status: 'error',
+        error_message: `${providerName} ${upstream.status}: ${text.slice(0, 500)}`,
+      });
       return c.json({ error: { message: `${providerName} ${upstream.status}: ${text}`, code: 502 } }, 502);
+    }
+
+    // Stream succeeded — estimate cost from max_tokens (conservative: charge full output)
+    const estTokens = body.max_tokens || 4096;
+    const streamCost = calcModelCost(body.model, 0, estTokens);
+
+    if (streamCost > 0 && authUser.auth_method !== 'router_token') {
+      const streamCostCents = Math.round(streamCost * 100);
+      await pgPool.query(
+        'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+        [streamCostCents, callerAgentId],
+      ).catch(() => {});
     }
 
     await insertLlmLog({
@@ -229,12 +265,12 @@ chatRoutes.post('/chat/completions', async (c) => {
       model: body.model,
       provider: providerName,
       prompt_tokens: 0,
-      completion_tokens: 0,
-      total_tokens: 0,
-      cost_usd: 0,
-      latency_ms: 0,
+      completion_tokens: estTokens,
+      total_tokens: estTokens,
+      cost_usd: streamCost,
+      latency_ms: Date.now() - startTime,
       status: 'success',
-    }).catch(() => {});
+    });
 
     return new Response(upstream.body, {
       status: upstream.status,
@@ -274,9 +310,10 @@ chatRoutes.post('/chat/completions', async (c) => {
   c.res.headers.set('X-Usage-Cost', cost.toFixed(8));
 
   if (cost > 0 && authUser.auth_method !== 'router_token') {
+    const costCents = Math.round(cost * 100);
     await pgPool.query(
-      'UPDATE users SET balance_usd = GREATEST(0, balance_usd - $1) WHERE agent_id = $2',
-      [cost, callerAgentId],
+      'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+      [costCents, callerAgentId],
     ).catch(() => {});
   }
 

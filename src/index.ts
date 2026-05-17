@@ -15,6 +15,7 @@ import { logRoutes } from './routes/logs.js';
 import { rankingRoutes } from './routes/rankings.js';
 import { adminRoutes } from './routes/admin.js';
 import { anthropicRoutes } from './routes/anthropic.js';
+import { billingRoutes } from './routes/billing.js';
 import { sha256hex } from './lib/sha256.js';
 
 const app = new Hono();
@@ -49,6 +50,7 @@ app.route('/', homeRoutes);
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
+app.route('/', rankingRoutes);  // /rankings is public
 
 // ── Protected routes ────────────────────────────────────────
 const protectedRoutes = new Hono();
@@ -60,6 +62,7 @@ protectedRoutes.route('/', logRoutes);
 protectedRoutes.route('/', rankingRoutes);
 protectedRoutes.route('/', adminRoutes);
 protectedRoutes.route('/', anthropicRoutes);
+protectedRoutes.route('/billing', billingRoutes);
 app.route('/v1', protectedRoutes);
 
 // ── Start ───────────────────────────────────────────────────

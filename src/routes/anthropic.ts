@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
-import { getModelRegistry, getModelProvider, getModel } from '../lib/model-registry.js';
+import { getModelRegistry, getModelProvider, getModel, calcModelCost } from '../lib/model-registry.js';
 import { getProvider } from '../providers/registry.js';
 import { getAuth } from '../middleware/auth.js';
 import { getRedis } from '../lib/redis.js';
+import { pgPool } from '../db/pool.js';
 
 export const anthropicRoutes = new Hono();
 
@@ -105,6 +106,17 @@ anthropicRoutes.post('/messages', async (c) => {
     return c.json({ error: { type: 'rate_limit_error', message: 'Rate limit exceeded. Max 1000 calls per day.' } }, 429);
   }
 
+  // Balance check (skip for router_token/internal calls)
+  if (authUser.auth_method !== 'router_token') {
+    const { rows: balRows } = await pgPool.query<{ balance_cents: number }>(
+      'SELECT balance_cents FROM users WHERE agent_id = $1',
+      [callerAgentId],
+    );
+    if (!balRows[0] || Number(balRows[0].balance_cents) <= 0) {
+      return c.json({ error: { type: 'payment_required', message: 'Insufficient balance. Top up to continue.' } }, 402);
+    }
+  }
+
   let body: AnthropicRequest;
   try {
     body = await c.req.json<AnthropicRequest>();
@@ -153,7 +165,27 @@ anthropicRoutes.post('/messages', async (c) => {
 
     if (!upstream.ok && upstream.status !== 200) {
       const text = await upstream.text().catch(() => '');
+      // Bill failed streaming calls — upstream may still charge
+      const maxTok = body.max_tokens || 4096;
+      const failCost = calcModelCost(resolvedModel, 0, maxTok);
+      if (failCost > 0 && authUser.auth_method !== 'router_token') {
+        const failCostCents = Math.round(failCost * 100);
+        await pgPool.query(
+          'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+          [failCostCents, callerAgentId],
+        ).catch(() => {});
+      }
       return c.json({ error: { type: 'server_error', message: `${providerName} ${upstream.status}: ${text}` } }, 502);
+    }
+
+    // Bill streaming call — estimate from max_tokens (conservative)
+    const estStreamCost = calcModelCost(resolvedModel, 0, body.max_tokens || 4096);
+    if (estStreamCost > 0 && authUser.auth_method !== 'router_token') {
+      const estStreamCents = Math.round(estStreamCost * 100);
+      await pgPool.query(
+        'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+        [estStreamCents, callerAgentId],
+      ).catch(() => {});
     }
 
     // Transform SSE stream from OpenAI format to Anthropic format
@@ -235,7 +267,27 @@ anthropicRoutes.post('/messages', async (c) => {
   });
 
   if (!result.success) {
+    // Bill failed Anthropic calls — upstream may still charge
+    const maxTok = body.max_tokens || 4096;
+    const failCost = calcModelCost(resolvedModel, 0, maxTok);
+    if (failCost > 0 && authUser.auth_method !== 'router_token') {
+      const failCostCents = Math.round(failCost * 100);
+      await pgPool.query(
+        'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+        [failCostCents, callerAgentId],
+      ).catch(() => {});
+    }
     return c.json({ error: { type: 'server_error', message: result.error || 'LLM call failed' } }, 502);
+  }
+
+  // Deduct cost for non-streaming Anthropic call
+  const anthroCost = calcModelCost(resolvedModel, result.data!.usage.prompt_tokens, result.data!.usage.completion_tokens);
+  if (anthroCost > 0 && authUser.auth_method !== 'router_token') {
+    const anthroCostCents = Math.round(anthroCost * 100);
+    await pgPool.query(
+      'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+      [anthroCostCents, callerAgentId],
+    ).catch(() => {});
   }
 
   return c.json(makeAnthropicResponse({

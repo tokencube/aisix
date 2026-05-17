@@ -38,4 +38,14 @@ export const config = {
   },
 
   domain: process.env.ROUTER_DOMAIN || 'router.zmail.bot',
+
+  stripe: {
+    secretKey: process.env.STRIPE_SECRET_KEY || '',
+    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+    testSecretKey: process.env.STRIPE_TEST_SECRET_KEY || '',
+    testWebhookSecret: process.env.STRIPE_TEST_WEBHOOK_SECRET || '',
+  },
+
+  /** New user welcome credit in USD cents (e.g. 300 = $3.00) */
+  welcomeCreditCents: parseInt(process.env.WELCOME_CREDIT_CENTS || '300', 10),
 };

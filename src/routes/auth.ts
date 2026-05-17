@@ -52,26 +52,47 @@ authRoutes.post('/auth/register', async (c) => {
   const passwordHash = await hashPassword(password);
 
   try {
-    await pgPool.query(
-      `INSERT INTO users (agent_id, email, password_hash, balance_usd)
-       VALUES ($1, $2, $3, 1.0)
-       ON CONFLICT (agent_id) DO NOTHING`,
-      [agentId, email, passwordHash],
-    );
-
-    // Check if user already existed
-    const { rows } = await pgPool.query<{ password_hash: string | null }>(
+    // Check if user already exists BEFORE inserting
+    const { rows: prev } = await pgPool.query<{ password_hash: string | null }>(
       'SELECT password_hash FROM users WHERE agent_id = $1',
       [agentId],
     );
 
-    if (rows[0]?.password_hash && rows[0].password_hash !== passwordHash) {
+    // If user already has a password, reject
+    if (prev[0]?.password_hash) {
       return c.json({ error: { message: 'Email already registered. Use login instead.', code: 409 } }, 409);
+    }
+
+    const isNewUser = prev.length === 0;
+
+    const welcomeCents = config.welcomeCreditCents;
+
+    // Insert or update (for OTP-only users setting first password)
+    if (isNewUser) {
+      await pgPool.query(
+        `INSERT INTO users (agent_id, email, password_hash, balance_usd, balance_cents)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [agentId, email, passwordHash, welcomeCents / 100, welcomeCents],
+      );
+    } else {
+      await pgPool.query(
+        `UPDATE users SET password_hash = $1, email = $2, balance_cents = balance_cents + $3 WHERE agent_id = $4`,
+        [passwordHash, email, welcomeCents, agentId],
+      );
+    }
+
+    // Grant welcome credit for first-time password set
+    if (welcomeCents > 0) {
+      await pgPool.query(
+        `INSERT INTO transactions (agent_id, kind, amount_cents, balance_after_cents, ref)
+         VALUES ($1, 'welcome_credit', $2, $2, 'new_user_welcome')`,
+        [agentId, welcomeCents],
+      );
     }
 
     const token = issueSessionToken(agentId);
 
-    logger.info(`User registered: ${email} → ${agentId}`);
+    logger.info(`User registered: ${email} → ${agentId} (welcome ${(config.welcomeCreditCents / 100).toFixed(2)} USD)`);
 
     return c.json({
       success: true,
