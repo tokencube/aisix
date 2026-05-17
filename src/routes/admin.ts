@@ -15,7 +15,7 @@ function isAdmin(c: any): boolean {
 // GET /v1/admin/health — full health check
 adminRoutes.get('/admin/health', async (c) => {
   if (!isAdmin(c)) {
-    return c.json({ error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
 
   const checks: Record<string, { ok: boolean; latency_ms?: number; error?: string }> = {};
@@ -71,12 +71,12 @@ adminRoutes.get('/admin/health', async (c) => {
 // POST /v1/admin/failover/:provider — toggle provider enabled state
 adminRoutes.post('/admin/failover/:provider', async (c) => {
   if (!isAdmin(c)) {
-    return c.json({ error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
 
   const provider = c.req.param('provider');
   if (!provider) {
-    return c.json({ success: false, error: 'provider param required' }, 400);
+    return c.json({ error: { message: 'provider param required', code: 400 } }, 400);
   }
 
   let body: { enabled?: boolean; error?: string };
@@ -104,14 +104,14 @@ adminRoutes.post('/admin/failover/:provider', async (c) => {
     return c.json({ success: true, provider, enabled, error: body.error || null });
   } catch (err) {
     logger.error(`failover update failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to update provider state' }, 500);
+    return c.json({ error: { message: 'Failed to update provider state', code: 500 } }, 500);
   }
 });
 
 // GET /v1/admin/providers — list all provider states
 adminRoutes.get('/admin/providers', async (c) => {
   if (!isAdmin(c)) {
-    return c.json({ error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
 
   try {
@@ -121,6 +121,6 @@ adminRoutes.get('/admin/providers', async (c) => {
     return c.json({ success: true, data: rows });
   } catch (err) {
     logger.error(`providers list failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to list providers' }, 500);
+    return c.json({ error: { message: 'Failed to list providers', code: 500 } }, 500);
   }
 });

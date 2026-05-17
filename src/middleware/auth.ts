@@ -82,7 +82,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
     }
   }
 
-  return c.json({ error: 'Unauthorized' }, 401);
+  return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
 }
 
 export function getAuth(c: Context): AuthUser | null {

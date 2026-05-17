@@ -21,7 +21,7 @@ interface UsageRow {
 meRoutes.get('/me', async (c) => {
   const authUser = getAuth(c);
   if (!authUser) {
-    return c.json({ success: false, error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
   const agentId = authUser.agent_id;
 
@@ -33,7 +33,7 @@ meRoutes.get('/me', async (c) => {
     );
 
     if (users.length === 0) {
-      return c.json({ success: false, error: 'User not found' }, 404);
+      return c.json({ error: { message: 'User not found', code: 404 } }, 404);
     }
 
     const user = users[0]!;
@@ -72,6 +72,6 @@ meRoutes.get('/me', async (c) => {
     });
   } catch (err) {
     logger.error(`me query failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to fetch user info' }, 500);
+    return c.json({ error: { message: 'Failed to fetch user info', code: 500 } }, 500);
   }
 });

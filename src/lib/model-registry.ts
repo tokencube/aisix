@@ -23,6 +23,7 @@ export interface ModelSpec {
   supports_function_calling?: boolean;
   supports_vision?: boolean;
   description?: string;
+  fallback_model?: string;
 }
 
 let registry: Record<string, ModelSpec> | null = null;

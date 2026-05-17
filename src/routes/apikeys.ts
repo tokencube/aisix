@@ -31,14 +31,14 @@ function getCallerAgentId(c: any): string {
 apiKeyRoutes.post('/apikeys', async (c) => {
   const agentId = getCallerAgentId(c);
   if (!agentId) {
-    return c.json({ success: false, error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
 
   let body: { label?: string; scopes?: string[] };
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
   }
 
   const label = (body.label || 'default').slice(0, 128);
@@ -69,7 +69,7 @@ apiKeyRoutes.post('/apikeys', async (c) => {
     });
   } catch (err) {
     logger.error(`apikey create failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to create API key' }, 500);
+    return c.json({ error: { message: 'Failed to create API key', code: 500 } }, 500);
   }
 });
 
@@ -77,7 +77,7 @@ apiKeyRoutes.post('/apikeys', async (c) => {
 apiKeyRoutes.get('/apikeys', async (c) => {
   const agentId = getCallerAgentId(c);
   if (!agentId) {
-    return c.json({ success: false, error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
 
   try {
@@ -101,7 +101,7 @@ apiKeyRoutes.get('/apikeys', async (c) => {
     });
   } catch (err) {
     logger.error(`apikeys list failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to list API keys' }, 500);
+    return c.json({ error: { message: 'Failed to list API keys', code: 500 } }, 500);
   }
 });
 
@@ -110,7 +110,7 @@ apiKeyRoutes.delete('/apikeys/:hash', async (c) => {
   const hash = c.req.param('hash');
   const agentId = getCallerAgentId(c);
   if (!agentId) {
-    return c.json({ success: false, error: 'Unauthorized' }, 401);
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
   }
 
   try {
@@ -121,12 +121,12 @@ apiKeyRoutes.delete('/apikeys/:hash', async (c) => {
     );
 
     if ((rowCount ?? 0) === 0) {
-      return c.json({ success: false, error: 'Key not found or already revoked' }, 404);
+      return c.json({ error: { message: 'Key not found or already revoked', code: 404 } }, 404);
     }
 
     return c.json({ success: true, message: 'API key revoked' });
   } catch (err) {
     logger.error(`apikey revoke failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to revoke API key' }, 500);
+    return c.json({ error: { message: 'Failed to revoke API key', code: 500 } }, 500);
   }
 });

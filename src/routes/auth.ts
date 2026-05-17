@@ -35,17 +35,17 @@ authRoutes.post('/auth/register', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
   }
 
   const email = (body.email || '').toLowerCase().trim();
   const password = (body.password || '').trim();
 
   if (!email.includes('@') || email.length > 254) {
-    return c.json({ success: false, error: 'Invalid email' }, 400);
+    return c.json({ error: { message: 'Invalid email', code: 400 } }, 400);
   }
   if (password.length < 8) {
-    return c.json({ success: false, error: 'Password must be at least 8 characters' }, 400);
+    return c.json({ error: { message: 'Password must be at least 8 characters', code: 400 } }, 400);
   }
 
   const agentId = deriveAgentId(email);
@@ -66,7 +66,7 @@ authRoutes.post('/auth/register', async (c) => {
     );
 
     if (rows[0]?.password_hash && rows[0].password_hash !== passwordHash) {
-      return c.json({ success: false, error: 'Email already registered. Use login instead.' }, 409);
+      return c.json({ error: { message: 'Email already registered. Use login instead.', code: 409 } }, 409);
     }
 
     const token = issueSessionToken(agentId);
@@ -79,7 +79,7 @@ authRoutes.post('/auth/register', async (c) => {
     });
   } catch (err) {
     logger.error(`Register failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Registration failed' }, 500);
+    return c.json({ error: { message: 'Registration failed', code: 500 } }, 500);
   }
 });
 
@@ -89,14 +89,14 @@ authRoutes.post('/auth/login', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
   }
 
   const email = (body.email || '').toLowerCase().trim();
   const password = (body.password || '').trim();
 
   if (!email || !password) {
-    return c.json({ success: false, error: 'email and password are required' }, 400);
+    return c.json({ error: { message: 'email and password are required', code: 400 } }, 400);
   }
 
   const agentId = deriveAgentId(email);
@@ -109,12 +109,12 @@ authRoutes.post('/auth/login', async (c) => {
 
     const storedHash = rows[0]?.password_hash;
     if (!storedHash) {
-      return c.json({ success: false, error: 'Invalid email or password' }, 401);
+      return c.json({ error: { message: 'Invalid email or password', code: 401 } }, 401);
     }
 
     const valid = await verifyPassword(password, storedHash);
     if (!valid) {
-      return c.json({ success: false, error: 'Invalid email or password' }, 401);
+      return c.json({ error: { message: 'Invalid email or password', code: 401 } }, 401);
     }
 
     const token = issueSessionToken(agentId);
@@ -127,7 +127,7 @@ authRoutes.post('/auth/login', async (c) => {
     });
   } catch (err) {
     logger.error(`Login failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Login failed' }, 500);
+    return c.json({ error: { message: 'Login failed', code: 500 } }, 500);
   }
 });
 
@@ -137,12 +137,12 @@ authRoutes.post('/auth/otp/send', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
   }
 
   const email = (body.email || '').toLowerCase().trim();
   if (!email.includes('@') || email.length > 254) {
-    return c.json({ success: false, error: 'Invalid email' }, 400);
+    return c.json({ error: { message: 'Invalid email', code: 400 } }, 400);
   }
 
   const code = generateOtpCode();
@@ -181,7 +181,7 @@ authRoutes.post('/auth/otp/send', async (c) => {
     return c.json({ success: true, message: 'OTP code sent' });
   } catch (err) {
     logger.error(`OTP send failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to send OTP' }, 500);
+    return c.json({ error: { message: 'Failed to send OTP', code: 500 } }, 500);
   }
 });
 
@@ -191,14 +191,14 @@ authRoutes.post('/auth/otp/verify', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ success: false, error: 'Invalid JSON' }, 400);
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
   }
 
   const email = (body.email || '').toLowerCase().trim();
   const code = (body.code || '').trim();
 
   if (!email || !code) {
-    return c.json({ success: false, error: 'email and code are required' }, 400);
+    return c.json({ error: { message: 'email and code are required', code: 400 } }, 400);
   }
 
   const emailHash = sha256hex(email);
@@ -211,7 +211,7 @@ authRoutes.post('/auth/otp/verify', async (c) => {
     );
 
     if (rows.length === 0) {
-      return c.json({ success: false, error: 'Invalid or expired code' }, 401);
+      return c.json({ error: { message: 'Invalid or expired code', code: 401 } }, 401);
     }
 
     const record = rows[0]!;
@@ -220,12 +220,12 @@ authRoutes.post('/auth/otp/verify', async (c) => {
 
     if (storedHash.length !== providedHash.length ||
         !timingSafeEqual(storedHash, providedHash)) {
-      return c.json({ success: false, error: 'Invalid or expired code' }, 401);
+      return c.json({ error: { message: 'Invalid or expired code', code: 401 } }, 401);
     }
 
     if (new Date(record.expires_at) < new Date()) {
       await pgPool.query('DELETE FROM otp_codes WHERE email_hash = $1', [emailHash]);
-      return c.json({ success: false, error: 'Code expired' }, 401);
+      return c.json({ error: { message: 'Code expired', code: 401 } }, 401);
     }
 
     await pgPool.query('DELETE FROM otp_codes WHERE email_hash = $1', [emailHash]);
@@ -244,6 +244,6 @@ authRoutes.post('/auth/otp/verify', async (c) => {
     });
   } catch (err) {
     logger.error(`OTP verify failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Verification failed' }, 500);
+    return c.json({ error: { message: 'Verification failed', code: 500 } }, 500);
   }
 });

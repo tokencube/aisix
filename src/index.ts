@@ -5,6 +5,7 @@ import { logger } from './lib/logger.js';
 import { pgPool, runMigrations, seedAdminUser } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
 import { authMiddleware } from './middleware/auth.js';
+import { homeRoutes } from './routes/home.js';
 import { chatRoutes } from './routes/chat.js';
 import { modelRoutes } from './routes/models.js';
 import { authRoutes } from './routes/auth.js';
@@ -40,6 +41,9 @@ app.use('*', async (c, next) => {
 app.get('/health', (c) =>
   c.json({ status: 'ok', mode: process.env.RT_MODE || 'router', ts: Date.now() })
 );
+
+// ── Homepage ─────────────────────────────────────────────────
+app.route('/', homeRoutes);
 
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);

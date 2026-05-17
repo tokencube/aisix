@@ -7,6 +7,7 @@ import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
 import { getAuth } from '../middleware/auth.js';
+import { withRetry } from '../lib/retry.js';
 import type { ChatRequest } from '../providers/types.js';
 
 export const chatRoutes = new Hono();
@@ -45,10 +46,16 @@ function makeChatCompletion(result: { content: string; model: string; usage: { p
   };
 }
 
+function isRetryableError(error?: string): boolean {
+  if (!error) return false;
+  if (/\b(429|502|503)\b/.test(error)) return true;
+  if (/timeout|fetch failed|network|abort/i.test(error)) return true;
+  return false;
+}
+
 async function resolveAndCall(body: ChatRequestBody) {
   const modelId = body.model;
 
-  // Determine which provider handles this model
   const providerName = getModelProvider(modelId);
   if (!providerName) {
     return { error: { message: `Unknown model: ${modelId}`, code: 400 }, status: 400 as const };
@@ -70,10 +77,40 @@ async function resolveAndCall(body: ChatRequestBody) {
     reasoning_effort: body.reasoning_effort,
   };
 
-  const result = await provider.chat(req);
+  // Retry on transient errors (429/502/503 + network errors)
+  const { result, attempts } = await withRetry(
+    () => provider.chat(req),
+    (r) => !r.success && isRetryableError(r.error),
+    { attempts: 3, initialDelayMs: 1000, backoff: 'exponential' },
+  );
 
   if (!result.success) {
-    return { error: { message: result.error || 'LLM call failed', code: 502 }, status: 502 as const };
+    // Try fallback model if configured
+    const fallbackId = modelSpec?.fallback_model;
+    if (fallbackId) {
+      logger.info(`model ${modelId} failed after ${attempts} attempts, trying fallback: ${fallbackId}`);
+      const fbProviderName = getModelProvider(fallbackId);
+      if (fbProviderName) {
+        const fbProvider = getProvider(fbProviderName);
+        if (fbProvider) {
+          const fbSpec = getModel(fallbackId);
+          const fbResult = await fbProvider.chat({
+            ...req,
+            model: fbSpec?.upstream_model_id ?? fallbackId,
+          });
+          if (fbResult.success) {
+            return {
+              content: fbResult.data!.content,
+              model: fbResult.data!.model,
+              usage: fbResult.data!.usage,
+              latency_ms: fbResult.latency_ms,
+              provider: fbProviderName,
+            };
+          }
+        }
+      }
+    }
+    return { error: { message: result.error || `LLM call failed after ${attempts} attempts`, code: 502 }, status: 502 as const };
   }
 
   return {
@@ -166,11 +203,11 @@ chatRoutes.post('/chat/completions', async (c) => {
   if (body.stream) {
     const providerName = getModelProvider(body.model);
     if (!providerName) {
-      return c.json({ error: `Unknown model: ${body.model}` }, 400);
+      return c.json({ error: { message: `Unknown model: ${body.model}`, code: 400 } }, 400);
     }
     const provider = getProvider(providerName);
     if (!provider) {
-      return c.json({ error: `Provider not available: ${providerName}` }, 502);
+      return c.json({ error: { message: `Provider not available: ${providerName}`, code: 502 } }, 502);
     }
 
     const upstream = await provider.chatStream({
@@ -184,7 +221,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     if (!upstream.ok && upstream.status !== 200) {
       const text = await upstream.text().catch(() => '');
       logger.error(`chat stream failed: ${upstream.status} ${text}`);
-      return c.json({ error: `${providerName} ${upstream.status}: ${text}` }, 502);
+      return c.json({ error: { message: `${providerName} ${upstream.status}: ${text}`, code: 502 } }, 502);
     }
 
     await insertLlmLog({

@@ -37,6 +37,6 @@ rankingRoutes.get('/rankings', async (c) => {
     return c.json({ success: true, data: rows });
   } catch (err) {
     logger.error(`rankings query failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to fetch rankings' }, 500);
+    return c.json({ error: { message: 'Failed to fetch rankings', code: 500 } }, 500);
   }
 });

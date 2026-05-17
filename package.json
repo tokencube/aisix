@@ -12,6 +12,7 @@
     "test:e2e": "playwright test --config=playwright.config.ts",
     "test:e2e:remote": "ROUTER_BASE_URL=https://router.zmail.bot playwright test --config=playwright.config.ts",
     "test:watch": "vitest",
+    "models:sync": "tsx src/scripts/sync-models.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",

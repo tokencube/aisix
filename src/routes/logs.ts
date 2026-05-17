@@ -48,7 +48,7 @@ logRoutes.get('/logs', async (c) => {
     return c.json({ success: true, data: rows, meta: { limit } });
   } catch (err) {
     logger.error(`logs query failed: ${String(err)}`);
-    return c.json({ success: false, error: 'Failed to fetch logs' }, 500);
+    return c.json({ error: { message: 'Failed to fetch logs', code: 500 } }, 500);
   }
 });
 
