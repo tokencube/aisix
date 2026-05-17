@@ -127,7 +127,7 @@ modelRoutes.get('/models', async (c) => {
       const live = await provider.listModels();
       for (const lm of live) {
         if (!registry[lm.id]) {
-          models.push({
+          const entry: ModelEntry = {
             id: lm.id,
             object: 'model',
             created: lm.created || Math.floor(Date.now() / 1000),
@@ -156,7 +156,11 @@ modelRoutes.get('/models', async (c) => {
             } : { context_length: 4096, max_completion_tokens: 4096 },
             per_request_limits: lm.per_request_limits ?? null,
             supported_parameters: lm.supported_parameters,
-          });
+          };
+          liveModelCache.set(lm.id, entry);
+          if (!registry[lm.id]) {
+            models.push(entry);
+          }
         }
       }
     } catch { /* skip unreachable provider */ }
@@ -172,11 +176,7 @@ modelRoutes.get('/models', async (c) => {
   return c.json(cachedModels);
 });
 
-modelRoutes.get('/models/:modelId', async (c) => {
-  const modelId = c.req.param('modelId');
-  const m = getModel(modelId);
-  if (!m) return c.json({ error: { message: `Model not found: ${modelId}`, code: 404 } }, 404);
-
+function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: string) {
   const params: string[] = ['max_tokens', 'temperature', 'stop'];
   if (m.supports_tools || m.supports_function_calling) {
     params.push('tools', 'tool_choice');
@@ -189,9 +189,9 @@ modelRoutes.get('/models/:modelId', async (c) => {
   const promptPrice = m.input_cost_per_token || 0;
   const compPrice = m.output_cost_per_token || 0;
 
-  return c.json({
+  return {
     id: modelId,
-    object: 'model',
+    object: 'model' as const,
     created: m.created || 0,
     owned_by: m.litellm_provider || m.provider,
     name: m.display_name || modelId,
@@ -222,5 +222,77 @@ modelRoutes.get('/models/:modelId', async (c) => {
     per_request_limits: null,
     supported_parameters: params,
     description: m.description,
-  });
+  };
+}
+
+// Live-model cache: populated during list and on-demand detail lookups.
+// Maps model ID → ModelEntry for models discovered from provider listModels().
+const liveModelCache = new Map<string, ModelEntry>();
+
+// Wildcard route catches both single-segment (deepseek-v4-pro) and
+// multi-segment (openai/gpt-4.1, anthropic/claude-sonnet-4.6) model IDs.
+modelRoutes.get('/models/*', async (c) => {
+  const prefix = '/models/';
+  const modelId = c.req.path.slice(c.req.path.indexOf(prefix) + prefix.length);
+  if (!modelId) return c.json({ error: { message: 'Model ID required', code: 400 } }, 400);
+
+  const m = getModel(modelId);
+  if (m) return c.json(makeModelDetail(m, modelId));
+
+  // Not in static registry — check live-model cache first
+  const cached = liveModelCache.get(modelId);
+  if (cached) return c.json(cached);
+
+  // Query providers on-demand for this model
+  const providers = [
+    getProvider('cf-aigw'),
+    getProvider('deepseek'),
+    getProvider('openrouter'),
+  ].filter(Boolean);
+
+  for (const provider of providers) {
+    try {
+      const live = await provider!.listModels();
+      for (const lm of live) {
+        // Cache all live models we discover
+        if (!liveModelCache.has(lm.id)) {
+          liveModelCache.set(lm.id, {
+            id: lm.id,
+            object: 'model',
+            created: lm.created || Math.floor(Date.now() / 1000),
+            owned_by: lm.owned_by || provider!.name,
+            name: lm.name,
+            description: lm.description,
+            context_length: lm.context_length,
+            architecture: lm.architecture ? {
+              modality: lm.architecture.modality || 'text->text',
+              input_modalities: lm.architecture.input_modalities || ['text'],
+              output_modalities: lm.architecture.output_modalities || ['text'],
+              tokenizer: lm.architecture.tokenizer,
+            } : { modality: 'text->text', input_modalities: ['text'], output_modalities: ['text'] },
+            capabilities: lm.capabilities || {},
+            pricing: lm.pricing ? {
+              prompt: lm.pricing.prompt || '0',
+              completion: lm.pricing.completion || '0',
+              per_call: lm.pricing.per_call,
+              image: lm.pricing.image,
+              input_cache_read: lm.pricing.input_cache_read,
+              input_cache_write: lm.pricing.input_cache_write,
+            } : { prompt: '0', completion: '0' },
+            top_provider: lm.top_provider ? {
+              context_length: lm.top_provider.context_length || 4096,
+              max_completion_tokens: lm.top_provider.max_completion_tokens || 4096,
+            } : { context_length: 4096, max_completion_tokens: 4096 },
+            per_request_limits: lm.per_request_limits ?? null,
+            supported_parameters: lm.supported_parameters,
+          });
+        }
+      }
+      if (liveModelCache.has(modelId)) {
+        return c.json(liveModelCache.get(modelId)!);
+      }
+    } catch { /* skip unreachable provider */ }
+  }
+
+  return c.json({ error: { message: `Model not found: ${modelId}`, code: 404 } }, 404);
 });

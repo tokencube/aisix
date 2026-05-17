@@ -6,6 +6,9 @@ import { pgPool, runMigrations, seedAdminUser } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
 import { authMiddleware } from './middleware/auth.js';
 import { homeRoutes } from './routes/home.js';
+import { playgroundRoutes } from './routes/playground_page.js';
+import { rankingsPageRoutes } from './routes/rankings_page.js';
+import { billingPageRoutes } from './routes/billing_page.js';
 import { chatRoutes } from './routes/chat.js';
 import { modelRoutes } from './routes/models.js';
 import { authRoutes } from './routes/auth.js';
@@ -44,13 +47,16 @@ app.get('/health', (c) =>
   c.json({ status: 'ok', mode: process.env.RT_MODE || 'router', ts: Date.now() })
 );
 
-// ── Homepage ─────────────────────────────────────────────────
+// ── HTML pages (no auth, mount before API routes to shadow) ──
 app.route('/', homeRoutes);
+app.route('/', playgroundRoutes);
+app.route('/', rankingsPageRoutes);
+app.route('/', billingPageRoutes);
 
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
-app.route('/', rankingRoutes);  // /rankings is public
+app.route('/', rankingRoutes);  // /rankings JSON (shadowed by rankingsPageRoutes for browsers)
 
 // ── Protected routes ────────────────────────────────────────
 const protectedRoutes = new Hono();

@@ -1,0 +1,490 @@
+import type { ModelSpec } from '../lib/model-registry.js';
+
+export type Lang = 'zh' | 'en';
+
+export const T: Record<Lang, Record<string, string | ((...args: any[]) => string)>> = {
+  zh: {
+    title: 'ZeroRouter — AI 模型网关',
+    nav_models: '模型',
+    nav_playground: '试验场',
+    nav_rankings: '排行榜',
+    nav_docs: '文档',
+    nav_signin: '登录',
+    nav_signup: '注册',
+    nav_billing: '计费',
+    lang_toggle: 'EN',
+    hero_title: 'AI 模型网关',
+    hero_desc: (n: number) => `${n.toLocaleString()} 个模型。一个 API。兼容 OpenAI。通过统一端点路由到 DeepSeek、Anthropic、OpenAI、Google、Meta 等。`,
+    section_models: '模型',
+    search_placeholder: '按名称或提供商搜索模型...',
+    page_size: '/页',
+    th_model: '模型',
+    th_provider: '提供商',
+    th_context: '上下文',
+    th_pricing: '价格 (输入/输出 每百万)',
+    th_features: '特性',
+    badge_reasoning: '推理',
+    badge_vision: '视觉',
+    badge_tools: '工具',
+    page_info: (start: number, end: number, total: number) => `显示 ${start}-${end} / 共 ${total.toLocaleString()}`,
+    prev: '上一页',
+    next: '下一页',
+    section_rankings: '模型排行榜',
+    rank_summary: (models: number, calls: number, cost: string) => `${models} 个模型 · ${calls.toLocaleString()} 次调用 · 总计 $${cost}（7 天）`,
+    loading_rankings: '正在加载排行榜...',
+    no_data_rankings: '暂无使用数据 — 调用 API 后即可查看排行榜。',
+    failed_rankings: '加载排行榜失败',
+    th_rank: '#',
+    th_calls: '调用次数',
+    th_success: '成功率',
+    th_latency: '延迟',
+    th_cost: '费用',
+    section_playground: '试验场',
+    label_apikey: 'API 密钥',
+    label_model: '模型',
+    label_message: '消息',
+    stream_toggle: '流式响应',
+    send_button: '发送',
+    apikey_placeholder: 'zb_... 或你的 API 密钥',
+    model_search_placeholder: '搜索模型...',
+    chat_placeholder: '你好，你是谁？',
+    quick_start_title: '快速开始',
+    quick_step1: '1. 创建 API 密钥（邮箱验证码）',
+    quick_step2: '2. 从上方下拉菜单选择模型',
+    quick_step3: '3. 输入消息并发送',
+    quick_note: '管理密钥、查看用量和日志：',
+    rate_limit_note: '速率限制：每个 API 密钥每天 1,000 次调用。',
+    modal_signin: '登录',
+    modal_signup: '注册',
+    label_email: '邮箱',
+    label_otp: '验证码',
+    email_placeholder: 'you@example.com',
+    otp_placeholder: '6 位验证码',
+    send_code: '发送验证码',
+    register_signin: '注册并登录',
+    otp_hint: '收到验证码后填入，再次点击发送验证码。',
+    sending: '发送中...',
+    verifying: '验证中...',
+    code_sent: '验证码已发送！请查看邮箱。',
+    login_success: (token: string) => `登录成功！会话：${token}...`,
+    network_error: '网络错误',
+    select_model: '请选择一个模型。',
+    fill_required: 'API 密钥和消息不能为空。',
+    streaming: '流式输出中...',
+    thinking: '思考中...',
+    footer: (n: number) => `Router — AI 模型网关 · 兼容 OpenAI API · ${n.toLocaleString()} 个模型`,
+    combo_loading: '正在加载模型...',
+    combo_no_results: '未找到匹配模型',
+    combo_popular: '热门',
+    combo_more: (n: number) => `更多（共 ${n.toLocaleString()} 个）`,
+    combo_matches: (n: number) => `${n} 个匹配（显示前 100 个）`,
+    section_billing: '费用',
+    bill_balance: '余额',
+    bill_topup: '充值',
+    bill_usage_30d: '30 天用量',
+    bill_cost_trend: '费用趋势 (USD)',
+    bill_token_trend: 'Token 用量趋势',
+    bill_total_cost: '总费用',
+    bill_total_tokens: '总 Token',
+    bill_total_calls: '总调用',
+    bill_error_rate: '错误率',
+    bill_loading: '正在加载计费数据...',
+    bill_need_login: '登录后查看计费信息。',
+  },
+  en: {
+    title: 'ZeroRouter — AI Model Gateway',
+    nav_models: 'Models',
+    nav_playground: 'Playground',
+    nav_rankings: 'Rankings',
+    nav_docs: 'Docs',
+    nav_signin: 'Sign In',
+    nav_signup: 'Sign Up',
+    nav_billing: 'Billing',
+    lang_toggle: '中',
+    hero_title: 'AI Model Gateway',
+    hero_desc: (n: number) => `${n.toLocaleString()} models. One API. OpenAI-compatible. Route to DeepSeek, Anthropic, OpenAI, Google, Meta — through a single endpoint.`,
+    section_models: 'Models',
+    search_placeholder: 'Search models by name or provider...',
+    page_size: '/page',
+    th_model: 'Model',
+    th_provider: 'Provider',
+    th_context: 'Context',
+    th_pricing: 'Pricing (in/out per 1M)',
+    th_features: 'Features',
+    badge_reasoning: 'reasoning',
+    badge_vision: 'vision',
+    badge_tools: 'tools',
+    page_info: (start: number, end: number, total: number) => `Showing ${start}-${end} of ${total.toLocaleString()}`,
+    prev: 'Prev',
+    next: 'Next',
+    section_rankings: 'Model Rankings',
+    rank_summary: (models: number, calls: number, cost: string) => `${models} models · ${calls.toLocaleString()} calls · $${cost} total cost (7 days)`,
+    loading_rankings: 'Loading rankings...',
+    no_data_rankings: 'No usage data yet. Make some API calls to see rankings.',
+    failed_rankings: 'Failed to load rankings',
+    th_rank: '#',
+    th_calls: 'Calls',
+    th_success: 'Success',
+    th_latency: 'Latency',
+    th_cost: 'Cost',
+    section_playground: 'Playground',
+    label_apikey: 'API Key',
+    label_model: 'Model',
+    label_message: 'Message',
+    stream_toggle: 'Stream response',
+    send_button: 'Send',
+    apikey_placeholder: 'zb_... or your API key',
+    model_search_placeholder: 'Search models...',
+    chat_placeholder: 'Hello, who are you?',
+    quick_start_title: 'Quick Start',
+    quick_step1: '1. Create an API key (email OTP)',
+    quick_step2: '2. Pick a model from the dropdown above',
+    quick_step3: '3. Type a message and Send',
+    quick_note: 'Manage keys, check usage, and view logs:',
+    rate_limit_note: 'Rate limit: 1,000 calls/day per API key.',
+    modal_signin: 'Sign In',
+    modal_signup: 'Sign Up',
+    label_email: 'Email',
+    label_otp: 'OTP Code',
+    email_placeholder: 'you@example.com',
+    otp_placeholder: '6-digit code',
+    send_code: 'Send Code',
+    register_signin: 'Register & Sign In',
+    otp_hint: 'After receiving the code, fill it in and press "Send Code" again.',
+    sending: 'Sending...',
+    verifying: 'Verifying...',
+    code_sent: 'Code sent! Check your email.',
+    login_success: (token: string) => `Logged in! Session: ${token}...`,
+    network_error: 'Network error',
+    select_model: 'Please select a model.',
+    fill_required: 'API Key and message are required.',
+    streaming: 'Streaming...',
+    thinking: 'Thinking...',
+    footer: (n: number) => `Router — AI Model Gateway · OpenAI-compatible API · ${n.toLocaleString()} models`,
+    combo_loading: 'Loading models...',
+    combo_no_results: 'No models found',
+    combo_popular: 'Popular',
+    combo_more: (n: number) => `More (${n.toLocaleString()} total)`,
+    combo_matches: (n: number) => `${n} matches (showing 100)`,
+    section_billing: 'Billing',
+    bill_balance: 'Balance',
+    bill_topup: 'Top Up',
+    bill_usage_30d: '30-Day Usage',
+    bill_cost_trend: 'Cost Trend (USD)',
+    bill_token_trend: 'Token Usage Trend',
+    bill_total_cost: 'Total Cost',
+    bill_total_tokens: 'Total Tokens',
+    bill_total_calls: 'Total Calls',
+    bill_error_rate: 'Error Rate',
+    bill_loading: 'Loading billing data...',
+    bill_need_login: 'Sign in to view billing information.',
+  },
+};
+
+export function t(lang: Lang, key: string): string {
+  const v = T[lang][key] ?? T.en[key] ?? key;
+  return typeof v === 'function' ? `[fn:${key}]` : v;
+}
+
+export function tCall(lang: Lang, key: string, ...args: any[]): string {
+  const v = T[lang][key] ?? T.en[key];
+  return typeof v === 'function' ? (v as (...a: any[]) => string)(...args) : String(v ?? key);
+}
+
+export const POPULAR_MODELS = [
+  'deepseek-v4-pro',
+  'deepseek-v4-flash',
+  'deepseek-v4-chat',
+  'moonshotai/kimi-k2-0905',
+  'openai/gpt-4o',
+  'openai/gpt-4.1',
+  'anthropic/claude-sonnet-4-20250514',
+  'anthropic/claude-haiku-4-20250514',
+  'google/gemini-2.5-pro',
+  'google/gemini-2.5-flash',
+  'meta-llama/llama-4-maverick',
+  'mistral/mistral-large',
+];
+
+export const SHARED_CSS = /* css */ `
+:root {
+  --bg: #fafafa; --surface: #ffffff; --border: #e5e5e5;
+  --text: #171717; --text-dim: #666666; --text-faint: #999999;
+  --accent: #171717; --accent-hover: #404040;
+  --green: #0c8c3a; --red: #e00;
+  --shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03);
+  --radius: 6px;
+  --nav-h: 52px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+html { scroll-behavior:smooth; scroll-padding-top:60px; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background:var(--bg); color:var(--text); line-height:1.6; -webkit-font-smoothing:antialiased; padding-top:var(--nav-h); }
+
+nav { position:fixed; top:0; left:0; right:0; z-index:100; height:var(--nav-h); background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 24px; }
+nav .nav-brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--text); text-decoration:none; letter-spacing:-0.3px; }
+nav .nav-brand svg { width:20px; height:20px; }
+nav .nav-links { display:flex; align-items:center; gap:4px; }
+nav .nav-links a { padding:6px 12px; font-size:13px; color:var(--text-dim); text-decoration:none; border-radius:var(--radius); transition:all 0.15s; }
+nav .nav-links a:hover, nav .nav-links a.active { color:var(--text); background:#f5f5f5; }
+nav .nav-actions { display:flex; align-items:center; gap:8px; }
+nav .btn-sm { padding:6px 14px; font-size:12px; font-weight:500; border-radius:var(--radius); cursor:pointer; transition:all 0.15s; border:1px solid var(--border); background:var(--surface); color:var(--text); }
+nav .btn-sm:hover { background:#f5f5f5; }
+nav .btn-sm.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+nav .btn-sm.primary:hover { background:var(--accent-hover); }
+nav .lang-btn { padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text-dim); transition:all 0.15s; }
+nav .lang-btn:hover { background:#f5f5f5; color:var(--text); }
+@media (max-width:640px) { nav .nav-links { display:none; } }
+
+.container { max-width:1120px; margin:0 auto; padding:24px; }
+section { margin-bottom:56px; }
+section h2 { font-size:16px; font-weight:600; margin-bottom:14px; letter-spacing:-0.2px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:24px; box-shadow:var(--shadow); }
+
+.hero { text-align:center; padding:48px 24px 36px; }
+.hero h1 { font-size:28px; font-weight:700; letter-spacing:-0.5px; margin-bottom:8px; }
+.hero p { font-size:15px; color:var(--text-dim); max-width:540px; margin:0 auto; }
+
+.combobox { position:relative; }
+.combobox input { width:100%; padding:9px 12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); font-size:14px; font-family:inherit; transition:border-color 0.15s; }
+.combobox input:focus { border-color:var(--accent); outline:none; box-shadow:0 0 0 2px rgba(0,0,0,0.06); }
+.combobox-dropdown { position:absolute; top:100%; left:0; right:0; max-height:280px; overflow-y:auto; background:var(--surface); border:1px solid var(--accent); border-top:0; border-radius:0 0 var(--radius) var(--radius); z-index:20; display:none; box-shadow:0 8px 24px rgba(0,0,0,0.10); }
+.combobox-dropdown.open { display:block; }
+.combobox-dropdown .section-label { padding:6px 12px; font-size:11px; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-faint); border-bottom:1px solid var(--border); background:#fafafa; }
+.combobox-option { padding:8px 12px; cursor:pointer; font-size:13px; border-bottom:1px solid #f5f5f5; display:flex; justify-content:space-between; align-items:center; }
+.combobox-option:last-child { border-bottom:0; }
+.combobox-option:hover, .combobox-option.active { background:#f5f5f5; }
+.combobox-option .provider-tag { font-size:11px; color:var(--text-faint); }
+
+.table-controls { display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+.table-controls input { padding:8px 12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); font-size:13px; min-width:240px; }
+.table-controls input:focus { border-color:var(--accent); outline:none; }
+.table-controls select { padding:8px 12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); font-size:13px; }
+.table-controls .page-info { font-size:13px; color:var(--text-dim); }
+
+.pagination { display:flex; gap:4px; margin-top:16px; align-items:center; }
+.pagination button { padding:6px 12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); font-size:12px; cursor:pointer; transition:all 0.1s; }
+.pagination button:hover { background:#f5f5f5; border-color:#ccc; }
+.pagination button.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.pagination button:disabled { opacity:0.25; cursor:default; }
+.pagination .ellipsis { padding:6px 4px; color:var(--text-faint); font-size:12px; }
+
+.table-wrap { overflow-x:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:10px 14px; border-bottom:1px solid #f5f5f5; font-size:13px; }
+th { color:var(--text-dim); font-weight:500; font-size:11px; text-transform:uppercase; letter-spacing:0.4px; background:#fafafa; }
+tr:last-child td { border-bottom:0; }
+tr:hover td { background:#fafafa; }
+.model-name { font-weight:600; color:var(--text); }
+.badge { display:inline-block; padding:2px 7px; border-radius:3px; font-size:11px; font-weight:500; }
+.badge-reasoning { background:#ecfdf3; color:#0c8c3a; }
+.badge-vision { background:#f0f4ff; color:#3451b2; }
+.badge-tools { background:#fef7ed; color:#b25e00; }
+.badge-success { background:#ecfdf3; color:#0c8c3a; }
+.badge-warn { background:#fef7ed; color:#b25e00; }
+
+.playground { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+@media (max-width:768px) { .playground { grid-template-columns:1fr; } }
+textarea, input[type=text], input[type=password], input[type=email], select { width:100%; padding:9px 12px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); font-size:14px; font-family:inherit; transition:border-color 0.15s; }
+textarea:focus, input[type=text]:focus, input[type=password]:focus, input[type=email]:focus, select:focus { border-color:var(--accent); outline:none; box-shadow:0 0 0 2px rgba(0,0,0,0.06); }
+textarea { resize:vertical; min-height:100px; }
+label { display:block; font-size:12px; font-weight:500; color:var(--text-dim); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.3px; }
+.form-group { margin-bottom:16px; }
+.row { display:flex; gap:12px; align-items:center; }
+button, .btn { padding:9px 18px; background:var(--accent); color:#fff; border:none; border-radius:var(--radius); font-size:13px; font-weight:500; cursor:pointer; transition:background 0.15s; letter-spacing:-0.1px; }
+button:hover { background:var(--accent-hover); }
+.response-box { margin-top:16px; padding:14px; background:#fafafa; border:1px solid var(--border); border-radius:var(--radius); font-size:13px; white-space:pre-wrap; word-break:break-word; max-height:500px; overflow-y:auto; }
+.response-box.error { border-color:var(--red); color:var(--red); background:#fff5f5; }
+.checkbox-label { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; color:var(--text-dim); }
+.checkbox-label input[type=checkbox] { width:auto; accent-color:var(--accent); }
+
+.modal-overlay { display:none; position:fixed; inset:0; z-index:200; background:rgba(0,0,0,0.4); align-items:center; justify-content:center; }
+.modal-overlay.open { display:flex; }
+.modal-box { background:var(--surface); border-radius:8px; padding:32px; width:100%; max-width:420px; box-shadow:0 16px 48px rgba(0,0,0,0.15); position:relative; }
+.modal-box .close-btn { position:absolute; top:12px; right:12px; width:28px; height:28px; border:none; background:none; cursor:pointer; display:flex; align-items:center; justify-content:center; border-radius:4px; color:var(--text-dim); font-size:18px; padding:0; }
+.modal-box .close-btn:hover { background:#f5f5f5; color:var(--text); }
+.modal-box h2 { font-size:18px; margin-bottom:20px; }
+.tabs { display:flex; gap:0; margin-bottom:20px; border-bottom:1px solid var(--border); }
+.tab { padding:8px 16px; cursor:pointer; font-size:13px; font-weight:500; color:var(--text-dim); border-bottom:2px solid transparent; transition:all 0.15s; background:none; border-top:none; border-left:none; border-right:none; }
+.tab.active { color:var(--text); border-bottom-color:var(--accent); }
+.msg { font-size:13px; margin-top:8px; }
+.msg.ok { color:var(--green); }
+.msg.err { color:var(--red); }
+
+a { color:var(--text); text-decoration:underline; text-underline-offset:2px; }
+a:hover { color:var(--accent-hover); }
+
+footer { text-align:center; padding:24px; color:var(--text-faint); font-size:12px; border-top:1px solid var(--border); margin-top:48px; }
+.empty { text-align:center; padding:32px 16px; color:var(--text-faint); font-size:13px; }
+.rank-bar { display:inline-block; height:8px; border-radius:4px; background:var(--accent); vertical-align:middle; margin-right:6px; }
+
+.billing-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+@media (max-width:640px) { .billing-grid { grid-template-columns:repeat(2,1fr); } }
+.billing-stat { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; text-align:center; }
+.stat-value { font-size:20px; font-weight:700; color:var(--text); letter-spacing:-0.3px; }
+.stat-label { font-size:11px; color:var(--text-faint); margin-top:4px; text-transform:uppercase; letter-spacing:0.4px; }
+.billing-charts { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+@media (max-width:768px) { .billing-charts { grid-template-columns:1fr; } }
+.billing-chart { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
+.billing-chart h3 { font-size:13px; font-weight:500; color:var(--text-dim); margin-bottom:8px; }
+.billing-chart svg { width:100%; height:auto; display:block; }
+`;
+
+export function renderNav(lang: Lang, activePage: string): string {
+  const active = (p: string) => p === activePage ? ' class="active"' : '';
+  return /* html */ `
+<nav>
+  <a href="/" class="nav-brand">
+    <svg viewBox="0 0 20 20" fill="none"><rect x="2" y="2" width="7" height="7" rx="1.5" fill="currentColor"/><rect x="11" y="2" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.6"/><rect x="2" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.3"/><rect x="11" y="11" width="7" height="7" rx="1.5" fill="currentColor" opacity="0.8"/></svg>
+    Router
+  </a>
+  <div class="nav-links">
+    <a href="/"${active('models')}>${t(lang, 'nav_models')}</a>
+    <a href="/playground"${active('playground')}>${t(lang, 'nav_playground')}</a>
+    <a href="/rankings"${active('rankings')}>${t(lang, 'nav_rankings')}</a>
+    <a href="/billing"${active('billing')}>${t(lang, 'nav_billing')}</a>
+    <a href="/docs">${t(lang, 'nav_docs')}</a>
+  </div>
+  <div class="nav-actions">
+    <button class="lang-btn" onclick="toggleLang()" title="${lang === 'zh' ? 'Switch to English' : '切换到中文'}">${t(lang, 'lang_toggle')}</button>
+    <button class="btn-sm" onclick="openModal('login')">${t(lang, 'nav_signin')}</button>
+    <button class="btn-sm primary" onclick="openModal('register')">${t(lang, 'nav_signup')}</button>
+  </div>
+</nav>`;
+}
+
+export function renderAuthModal(lang: Lang): string {
+  return /* html */ `
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal-box">
+    <button class="close-btn" onclick="closeModal()" aria-label="Close">&times;</button>
+    <div class="tabs">
+      <button class="tab active" id="tab-login-btn" onclick="switchAuthTab('login')">${t(lang, 'modal_signin')}</button>
+      <button class="tab" id="tab-register-btn" onclick="switchAuthTab('register')">${t(lang, 'modal_signup')}</button>
+    </div>
+    <div id="tab-login">
+      <form onsubmit="sendOtp(event)">
+        <div class="form-group"><label>${t(lang, 'label_email')}</label><input name="email" type="email" placeholder="${t(lang, 'email_placeholder')}" required></div>
+        <div class="form-group otp-group" style="display:none"><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6"></div>
+        <button type="submit">${t(lang, 'send_code')}</button>
+        <div class="msg"></div>
+      </form>
+      <div style="margin-top:14px;font-size:12px;color:var(--text-dim)">${t(lang, 'otp_hint')}</div>
+    </div>
+    <div id="tab-register" style="display:none">
+      <form onsubmit="sendOtp(event)">
+        <div class="form-group"><label>${t(lang, 'label_email')}</label><input name="email" type="email" placeholder="${t(lang, 'email_placeholder')}" required></div>
+        <div class="form-group otp-group" style="display:none"><label>${t(lang, 'label_otp')}</label><input name="code" type="text" placeholder="${t(lang, 'otp_placeholder')}" maxlength="6" required></div>
+        <button type="submit">${t(lang, 'register_signin')}</button>
+        <div class="msg"></div>
+      </form>
+    </div>
+  </div>
+</div>`;
+}
+
+// Shared JS: auth modal + language toggle
+export function renderSharedJS(lang: Lang): string {
+  return /* js */ `
+function toggleLang() {
+  const next = LANG === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('router-lang', next);
+  window.location.search = '?lang=' + next;
+}
+const LANG = '${lang}';
+
+// Auth Modal
+function openModal(tab) {
+  document.getElementById('modal-overlay').classList.add('open');
+  switchAuthTab(tab);
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function switchAuthTab(tab) {
+  const loginTab = document.getElementById('tab-login-btn');
+  const registerTab = document.getElementById('tab-register-btn');
+  if (tab === 'login') {
+    loginTab.classList.add('active'); registerTab.classList.remove('active');
+    document.getElementById('tab-login').style.display = 'block';
+    document.getElementById('tab-register').style.display = 'none';
+  } else {
+    registerTab.classList.add('active'); loginTab.classList.remove('active');
+    document.getElementById('tab-register').style.display = 'block';
+    document.getElementById('tab-login').style.display = 'none';
+  }
+}
+async function sendOtp(ev) {
+  ev.preventDefault();
+  const form=ev.target, email=form.email.value;
+  if(!email) return;
+  const el=form.querySelector('.msg');
+  el.textContent=${JSON.stringify(t(lang, 'sending'))}; el.className='msg';
+  try {
+    const r=await fetch('/v1/auth/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+    const d=await r.json();
+    if(r.ok){el.textContent=${JSON.stringify(t(lang, 'code_sent'))};el.className='msg ok';form.querySelector('.otp-group').style.display='block'; form.onsubmit=verifyOtp;}
+    else {el.textContent=d.error?.message||'Failed';el.className='msg err';}
+  } catch(e) {el.textContent=${JSON.stringify(t(lang, 'network_error'))};el.className='msg err';}
+}
+async function verifyOtp(ev) {
+  ev.preventDefault();
+  const form=ev.target, email=form.email.value, code=form.code.value;
+  if(!email||!code) return;
+  const el=form.querySelector('.msg');
+  el.textContent=${JSON.stringify(t(lang, 'verifying'))}; el.className='msg';
+  try {
+    const r=await fetch('/v1/auth/otp/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,code})});
+    const d=await r.json();
+    if(r.ok){
+      localStorage.setItem('router-session', d.data.token);
+      el.textContent=${JSON.stringify(t(lang, 'login_success')).slice(0,-4)}+d.data.token?.slice(0,20)+'...)';el.className='msg ok';
+      setTimeout(() => { closeModal(); if(typeof loadBilling==='function'){loadBilling();loadBalance();} }, 800);
+    }
+    else {el.textContent=d.error?.message||'Verification failed';el.className='msg err';}
+  } catch(e) {el.textContent=${JSON.stringify(t(lang, 'network_error'))};el.className='msg err';}
+}
+document.addEventListener('click', (e) => {
+  const ov = document.getElementById('modal-overlay');
+  if (e.target === ov) closeModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+`;
+}
+
+// Common model data loading shared across pages
+export function renderModelDataJS(): string {
+  return /* js */ `
+const POPULAR = ${JSON.stringify(POPULAR_MODELS)};
+let ALL_MODELS = {};
+let modelIds = [];
+let modelsLoaded = false;
+
+async function loadModels() {
+  try {
+    const r = await fetch('/v1/models');
+    if (!r.ok) return;
+    const body = await r.json();
+    const map = {};
+    const ids = [];
+    for (const entry of body.data || []) {
+      ids.push(entry.id);
+      map[entry.id] = {
+        provider: entry.owned_by || '',
+        max_input_tokens: entry.context_length || 0,
+        input_cost_per_token: parseFloat(entry.pricing?.prompt || '0'),
+        output_cost_per_token: parseFloat(entry.pricing?.completion || '0'),
+        supports_reasoning: entry.capabilities?.supports_reasoning || false,
+        supports_vision: entry.capabilities?.supports_vision || false,
+        supports_tools: entry.capabilities?.supports_function_calling || false,
+      };
+    }
+    ALL_MODELS = map;
+    modelIds = ids;
+    modelsLoaded = true;
+    if (typeof onModelsLoaded === 'function') onModelsLoaded();
+  } catch {}
+}
+`;
+}
