@@ -74,7 +74,7 @@ interface ModelSpec {
 //   - openrouter → openrouter (works for DeepSeek/Meta/Mistral from HK; Anthropic/OpenAI/Google blocked)
 //   - all others → openrouter (best-effort universal proxy; may be unavailable from HK)
 const PROVIDER_MAP: Record<string, string> = {
-  deepseek: 'cf-aigw',
+  deepseek: 'openrouter',        // non-V4 deepseek → OpenRouter; V4 models explicitly in models-custom.json → cf-aigw
   openrouter: 'openrouter',
   anthropic: 'openrouter',        // blocked HK, but correct routing
   openai: 'openrouter',           // blocked HK

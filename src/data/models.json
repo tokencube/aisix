@@ -12767,7 +12767,7 @@
     "supports_native_streaming": true,
     "supports_parallel_function_calling": true,
     "description": "DeepSeek Chat (v3) — direct DeepSeek API. Fast chat model without reasoning.",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -12797,7 +12797,7 @@
     "supports_native_streaming": true,
     "supports_parallel_function_calling": false,
     "description": "deepseek model [Reasoning, JSON mode] Pricing: https://api-docs.deepseek.com/quick_start/pricing",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -15944,7 +15944,7 @@
     "supports_native_streaming": true,
     "supports_parallel_function_calling": true,
     "description": "deepseek model [Tools, JSON mode] Pricing: https://api-docs.deepseek.com/quick_start/pricing",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -15970,7 +15970,7 @@
     "supports_function_calling": true,
     "supports_prompt_caching": true,
     "description": "deepseek model [Tools]",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -15996,7 +15996,7 @@
     "supports_function_calling": true,
     "supports_prompt_caching": true,
     "description": "deepseek model [Reasoning, Tools]",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -16025,7 +16025,7 @@
     "supports_native_streaming": true,
     "supports_parallel_function_calling": false,
     "description": "deepseek model [Reasoning, JSON mode] Pricing: https://api-docs.deepseek.com/quick_start/pricing",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -16053,7 +16053,7 @@
     "supports_function_calling": true,
     "supports_prompt_caching": true,
     "description": "deepseek model [Tools]",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -16080,7 +16080,7 @@
     "supports_function_calling": true,
     "supports_prompt_caching": true,
     "description": "deepseek model [Reasoning, Tools]",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_modalities": [
       "text"
     ],
@@ -55169,7 +55169,7 @@
   "deepseek-v4-pro": {
     "name": "deepseek-v4-pro",
     "litellm_provider": "deepseek-v4-pro",
-    "provider": "openrouter",
+    "provider": "cf-aigw",
     "display_name": "Deepseek-v4-pro: deepseek-v4-pro",
     "description": "DeepSeek V4 Pro — full reasoning power. Best for complex analysis, code generation, and agent orchestration.",
     "mode": "chat",
@@ -55195,7 +55195,7 @@
   "deepseek-v4-flash": {
     "name": "deepseek-v4-flash",
     "litellm_provider": "deepseek-v4-flash",
-    "provider": "openrouter",
+    "provider": "cf-aigw",
     "display_name": "Deepseek-v4-flash: deepseek-v4-flash",
     "description": "DeepSeek V4 Flash — fast and affordable. Best for classification, spam detection, and high-throughput tasks.",
     "mode": "chat",
@@ -58432,7 +58432,7 @@
   "deepseek/deepseek-v3.2-speciale": {
     "name": "deepseek/deepseek-v3.2-speciale",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-v3.2-speciale",
     "description": "deepseek model",
     "mode": "chat",
@@ -59297,7 +59297,7 @@
   "deepseek/deepseek-v3.2-exp": {
     "name": "deepseek/deepseek-v3.2-exp",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-v3.2-exp",
     "description": "deepseek model",
     "mode": "chat",
@@ -59522,7 +59522,7 @@
   "deepseek/deepseek-v3.1-terminus": {
     "name": "deepseek/deepseek-v3.1-terminus",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-v3.1-terminus",
     "description": "deepseek model",
     "mode": "chat",
@@ -59865,7 +59865,7 @@
   "deepseek/deepseek-chat-v3.1": {
     "name": "deepseek/deepseek-chat-v3.1",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-chat-v3.1",
     "description": "deepseek model",
     "mode": "chat",
@@ -60920,7 +60920,7 @@
   "deepseek/deepseek-r1-0528": {
     "name": "deepseek/deepseek-r1-0528",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-r1-0528",
     "description": "deepseek model",
     "mode": "chat",
@@ -61535,7 +61535,7 @@
   "deepseek/deepseek-chat-v3-0324": {
     "name": "deepseek/deepseek-chat-v3-0324",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-chat-v3-0324",
     "description": "deepseek model",
     "mode": "chat",
@@ -62096,7 +62096,7 @@
   "deepseek/deepseek-r1-distill-qwen-32b": {
     "name": "deepseek/deepseek-r1-distill-qwen-32b",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-r1-distill-qwen-32b",
     "description": "deepseek model",
     "mode": "chat",
@@ -62120,7 +62120,7 @@
   "deepseek/deepseek-r1-distill-llama-70b": {
     "name": "deepseek/deepseek-r1-distill-llama-70b",
     "litellm_provider": "deepseek",
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "display_name": "Deepseek: deepseek-r1-distill-llama-70b",
     "description": "deepseek model",
     "mode": "chat",

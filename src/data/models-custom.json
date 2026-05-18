@@ -1,11 +1,13 @@
 {
   "deepseek-v4-pro": {
+    "provider": "cf-aigw",
     "upstream_model_id": "deepseek/deepseek-v4-pro",
     "supports_reasoning": true,
     "fallback_model": "deepseek-v4-flash",
     "description": "DeepSeek V4 Pro — full reasoning power. Best for complex analysis, code generation, and agent orchestration."
   },
   "deepseek-v4-flash": {
+    "provider": "cf-aigw",
     "upstream_model_id": "deepseek/deepseek-v4-flash",
     "fallback_model": "deepseek/deepseek-chat",
     "description": "DeepSeek V4 Flash — fast and affordable. Best for classification, spam detection, and high-throughput tasks."
@@ -188,17 +190,20 @@
     "max_input_tokens": 1050000
   },
   "deepseek/deepseek-v4-pro": {
+    "provider": "cf-aigw",
     "input_cost_per_token": 4.35e-07,
     "output_cost_per_token": 8.7e-07,
     "cache_read_input_token_cost": 3.625e-09,
     "max_input_tokens": 1048576
   },
   "deepseek/deepseek-v4-flash:free": {
+    "provider": "cf-aigw",
     "input_cost_per_token": 0,
     "output_cost_per_token": 0,
     "max_input_tokens": 1048576
   },
   "deepseek/deepseek-v4-flash": {
+    "provider": "cf-aigw",
     "input_cost_per_token": 1.12e-07,
     "output_cost_per_token": 2.24e-07,
     "cache_read_input_token_cost": 2.2e-08,
