@@ -312,10 +312,10 @@ function resetSimDb() {
       });
       return { rows: [], rowCount: 1 };
     }
-    if (sqlUpper.includes('SELECT AGENT_ID, REVOKED_AT FROM API_KEYS') || sqlUpper.includes('SELECT AGENT_ID, REVOKED_AT FROM API_KEYS')) {
+    if (sqlUpper.includes('SELECT AGENT_ID, REVOKED_AT, SCOPES FROM API_KEYS') || sqlUpper.includes('SELECT AGENT_ID, REVOKED_AT FROM API_KEYS')) {
       const keyHash = params[0] as string;
       const k = simDb.apiKeys.get(keyHash);
-      return { rows: k ? [{ agent_id: k.agent_id, revoked_at: k.revoked ? new Date().toISOString() : null }] : [] };
+      return { rows: k ? [{ agent_id: k.agent_id, revoked_at: k.revoked ? new Date().toISOString() : null, scopes: k.scopes }] : [] };
     }
     if (sqlUpper.includes('SELECT KEY_HASH, KEY_PREFIX, AGENT_ID, LABEL, SCOPES, CREATED_AT, LAST_USED_AT, REVOKED_AT FROM API_KEYS')) {
       const agentId = params[0] as string;

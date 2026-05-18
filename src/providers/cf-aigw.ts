@@ -63,7 +63,8 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     const latency = Date.now() - start;
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      return { success: false, error: `CF AIGW ${res.status}: ${text}`, latency_ms: latency };
+      const retryable = res.status === 429 || res.status >= 500;
+      return { success: false, error: `CF AIGW ${res.status}: ${text}`, latency_ms: latency, retryable };
     }
 
     const json = (await res.json()) as CfChatResponse;
@@ -73,7 +74,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     const reasoning = msg?.reasoning_content;
     const toolCalls = msg?.tool_calls;
     if (!content && !toolCalls?.length) {
-      return { success: false, error: 'Empty response from CF AIGW', latency_ms: latency };
+      return { success: false, error: 'Empty response from CF AIGW', latency_ms: latency, retryable: true };
     }
 
     return {
@@ -88,7 +89,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
       latency_ms: latency,
     };
   } catch (err) {
-    return { success: false, error: String(err), latency_ms: Date.now() - start };
+    return { success: false, error: String(err), latency_ms: Date.now() - start, retryable: true };
   }
 }
 
@@ -148,7 +149,8 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
     const latency = Date.now() - start;
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      return { success: false, error: `CF AIGW ${res.status}: ${text}`, latency_ms: latency };
+      const retryable = res.status === 429 || res.status >= 500;
+      return { success: false, error: `CF AIGW ${res.status}: ${text}`, latency_ms: latency, retryable };
     }
 
     type EmbedData = NonNullable<EmbedResult['data']>;
@@ -164,7 +166,7 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
       latency_ms: latency,
     };
   } catch (err) {
-    return { success: false, error: String(err), latency_ms: Date.now() - start };
+    return { success: false, error: String(err), latency_ms: Date.now() - start, retryable: true };
   }
 }
 

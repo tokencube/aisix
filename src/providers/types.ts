@@ -62,6 +62,7 @@ export interface EmbedResult {
   };
   error?: string;
   latency_ms: number;
+  retryable?: boolean;
 }
 
 export interface ModelInfo {
