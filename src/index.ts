@@ -55,7 +55,10 @@ app.get('/health', (c) =>
   c.json({ status: 'ok', mode: process.env.RT_MODE || 'router', ts: Date.now() })
 );
 
-// ── HTML pages (no auth, mount before API routes to shadow) ──
+// ── Public JSON API routes (register BEFORE HTML pages so they win) ──
+app.route('/', rankingRoutes);  // /rankings JSON — must precede rankingsPageRoutes
+
+// ── HTML pages (no auth, shadow JSON if same path) ───────────
 app.route('/', homeRoutes);
 app.route('/', playgroundRoutes);
 app.route('/', rankingsPageRoutes);
@@ -68,7 +71,6 @@ app.route('/', modelDetailRoutes);
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
 app.route('/v1', adminAuthRoutes); // /v1/auth/admin/login — no auth required
-app.route('/', rankingRoutes);  // /rankings JSON (shadowed by rankingsPageRoutes for browsers)
 
 // ── Protected routes ────────────────────────────────────────
 const protectedRoutes = new Hono();
