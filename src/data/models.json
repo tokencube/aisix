@@ -12857,7 +12857,7 @@
     "display_name": "Deepseek: deepseek-chat",
     "litellm_provider": "deepseek",
     "mode": "chat",
-    "upstream_model_id": "deepseek-chat",
+    "upstream_model_id": "deepseek/deepseek-chat",
     "created": 1778998922,
     "max_tokens": 131072,
     "max_input_tokens": 131072,

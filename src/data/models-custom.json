@@ -28,7 +28,7 @@
     "upstream_model_id": "anthropic/claude-haiku-4.5"
   },
   "deepseek-chat": {
-    "upstream_model_id": "deepseek-chat",
+    "upstream_model_id": "deepseek/deepseek-chat",
     "description": "DeepSeek Chat (v3) — direct DeepSeek API. Fast chat model without reasoning."
   },
   "anthropic/claude-opus-4.7-fast": {
