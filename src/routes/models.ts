@@ -12,6 +12,7 @@ interface ModelEntry {
   created: number;
   owned_by: string;
   name?: string;
+  canonical_slug?: string;
   context_length?: number;
   capabilities?: {
     supports_reasoning?: boolean;
@@ -41,6 +42,18 @@ interface ModelEntry {
   };
   per_request_limits?: { max_tokens?: number; max_prompt_tokens?: number } | null;
   supported_parameters?: string[];
+  default_parameters?: {
+    temperature: number | null;
+    top_p: number | null;
+    top_k: number | null;
+    frequency_penalty: number | null;
+    presence_penalty: number | null;
+    repetition_penalty: number | null;
+  };
+  knowledge_cutoff?: string | null;
+  supported_voices?: null;
+  expiration_date?: null;
+  links?: { details: string };
   description?: string;
 }
 
@@ -101,6 +114,7 @@ modelRoutes.get('/models', async (c) => {
       created: m.created || 0,
       owned_by: m.litellm_provider || m.provider,
       name: m.display_name || id,
+      canonical_slug: id,
       context_length: m.max_input_tokens,
       architecture: {
         modality: `${(m.input_modalities || ['text']).join('+')}->${(m.output_modalities || ['text']).join('+')}`,
@@ -130,6 +144,18 @@ modelRoutes.get('/models', async (c) => {
       },
       per_request_limits: null,
       supported_parameters: params,
+      default_parameters: {
+        temperature: null,
+        top_p: null,
+        top_k: null,
+        frequency_penalty: null,
+        presence_penalty: null,
+        repetition_penalty: null,
+      },
+      knowledge_cutoff: null,
+      supported_voices: null,
+      expiration_date: null,
+      links: { details: `/v1/models/${encodeURIComponent(id)}` },
       description: m.description,
     };
   });
@@ -151,6 +177,7 @@ modelRoutes.get('/models', async (c) => {
             created: lm.created || Math.floor(Date.now() / 1000),
             owned_by: lm.owned_by || name,
             name: lm.name,
+            canonical_slug: lm.id,
             description: lm.description,
             context_length: lm.context_length,
             architecture: lm.architecture ? {
@@ -175,6 +202,18 @@ modelRoutes.get('/models', async (c) => {
             } : { context_length: 4096, max_completion_tokens: 4096, is_moderated: false },
             per_request_limits: lm.per_request_limits ?? null,
             supported_parameters: lm.supported_parameters,
+            default_parameters: lm.default_parameters ?? {
+              temperature: null,
+              top_p: null,
+              top_k: null,
+              frequency_penalty: null,
+              presence_penalty: null,
+              repetition_penalty: null,
+            },
+            knowledge_cutoff: lm.knowledge_cutoff ?? null,
+            supported_voices: null,
+            expiration_date: null,
+            links: { details: `/v1/models/${encodeURIComponent(lm.id)}` },
           };
           liveModelCache.set(lm.id, entry);
           if (!registry[lm.id]) {
@@ -215,6 +254,7 @@ function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: s
     created: m.created || 0,
     owned_by: m.litellm_provider || m.provider,
     name: m.display_name || modelId,
+    canonical_slug: modelId,
     context_length: m.max_input_tokens,
     architecture: {
       modality: `${(m.input_modalities || ['text']).join('+')}->${(m.output_modalities || ['text']).join('+')}`,
@@ -242,6 +282,18 @@ function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: s
     },
     per_request_limits: null,
     supported_parameters: params,
+    default_parameters: {
+      temperature: null,
+      top_p: null,
+      top_k: null,
+      frequency_penalty: null,
+      presence_penalty: null,
+      repetition_penalty: null,
+    },
+    knowledge_cutoff: null,
+    supported_voices: null,
+    expiration_date: null,
+    links: { details: `/v1/models/${encodeURIComponent(modelId)}` },
     description: m.description,
   };
 }
@@ -284,6 +336,7 @@ modelRoutes.get('/models/*', async (c) => {
             created: lm.created || Math.floor(Date.now() / 1000),
             owned_by: lm.owned_by || provider!.name,
             name: lm.name,
+            canonical_slug: lm.id,
             description: lm.description,
             context_length: lm.context_length,
             architecture: lm.architecture ? {
@@ -308,6 +361,18 @@ modelRoutes.get('/models/*', async (c) => {
             } : { context_length: 4096, max_completion_tokens: 4096, is_moderated: false },
             per_request_limits: lm.per_request_limits ?? null,
             supported_parameters: lm.supported_parameters,
+            default_parameters: lm.default_parameters ?? {
+              temperature: null,
+              top_p: null,
+              top_k: null,
+              frequency_penalty: null,
+              presence_penalty: null,
+              repetition_penalty: null,
+            },
+            knowledge_cutoff: lm.knowledge_cutoff ?? null,
+            supported_voices: null,
+            expiration_date: null,
+            links: { details: `/v1/models/${encodeURIComponent(lm.id)}` },
           });
         }
       }

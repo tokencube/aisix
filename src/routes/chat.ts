@@ -256,14 +256,17 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   const callerAgentId = authUser.agent_id;
 
+  // Set rate limit headers on every chat response (OpenRouter compat)
   if (authUser.auth_method === 'api_key' || authUser.auth_method === 'session') {
     const redis = getRedis();
     const rlKey = `rl:${callerAgentId}:${new Date().toISOString().slice(0, 10)}`;
     const count = redis ? await redis.incr(rlKey) : 0;
     if (count === 1 && redis) await redis.expire(rlKey, 86400);
     const remaining = Math.max(0, 1000 - count);
-    c.res.headers.set('X-RateLimit-Remaining', String(remaining));
+    const resetAt = Math.floor(Date.now() / 1000) + 86400 - (Date.now() % 86400000) / 1000;
     c.res.headers.set('X-RateLimit-Limit', '1000');
+    c.res.headers.set('X-RateLimit-Remaining', String(remaining));
+    c.res.headers.set('X-RateLimit-Reset', String(Math.floor(resetAt)));
     if (count > 1000) {
       return c.json({ error: { message: 'Rate limit exceeded. Max 1000 calls per day.', code: 429 } }, 429);
     }
@@ -465,13 +468,22 @@ chatRoutes.post('/chat/completions', async (c) => {
       },
     });
 
+    const responseHeaders: Record<string, string> = {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+    };
+    // Mirror rate limit headers on streaming response
+    const rlLimit = c.res.headers.get('X-RateLimit-Limit');
+    const rlRemaining = c.res.headers.get('X-RateLimit-Remaining');
+    const rlReset = c.res.headers.get('X-RateLimit-Reset');
+    if (rlLimit) responseHeaders['X-RateLimit-Limit'] = rlLimit;
+    if (rlRemaining) responseHeaders['X-RateLimit-Remaining'] = rlRemaining;
+    if (rlReset) responseHeaders['X-RateLimit-Reset'] = rlReset;
+
     return new Response(teeStream, {
       status: upstream.status,
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
-      },
+      headers: responseHeaders,
     });
   }
 

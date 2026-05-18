@@ -105,6 +105,87 @@ apiKeyRoutes.get('/apikeys', async (c) => {
   }
 });
 
+// GET /v1/auth/key — return API key info (OpenRouter parity)
+apiKeyRoutes.get('/auth/key', async (c) => {
+  const authUser = getAuth(c);
+  if (!authUser) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  if (authUser.auth_method === 'session' || authUser.auth_method === 'router_token') {
+    try {
+      const { rows: usageRows } = await pgPool.query<{ calls: number; tokens: number }>(
+        `SELECT COUNT(*)::int AS calls,
+                COALESCE(SUM(total_tokens), 0)::int AS tokens
+         FROM llm_logs WHERE agent_id = $1
+         AND created_at >= CURRENT_DATE`,
+        [authUser.agent_id],
+      );
+      const usage = usageRows[0] || { calls: 0, tokens: 0 };
+      return c.json({
+        data: {
+          label: 'Session',
+          limit: 1000,
+          usage: usage.calls,
+          token_usage: usage.tokens,
+          is_free_tier: false,
+          rate_limit: { requests: 1000, interval: '1d' },
+        },
+      });
+    } catch {
+      return c.json({
+        data: { label: 'Session', limit: 1000, usage: 0, token_usage: 0, is_free_tier: false, rate_limit: { requests: 1000, interval: '1d' } },
+      });
+    }
+  }
+
+  // API key auth — return key metadata from DB
+  const xApiKey = c.req.header('x-api-key') || '';
+  const bearerMatch = (c.req.header('Authorization') || '').match(/^Bearer (.+)$/);
+  const apiKeyRaw = xApiKey || (bearerMatch ? bearerMatch[1] : '');
+  if (!apiKeyRaw) {
+    return c.json({ error: { message: 'No API key found', code: 400 } }, 400);
+  }
+
+  try {
+    const { sha256hex } = await import('../lib/sha256.js');
+    const keyHash = sha256hex(apiKeyRaw);
+    const { rows } = await pgPool.query<{ label: string; scopes: string[]; created_at: string; last_used_at: string | null }>(
+      'SELECT label, scopes, created_at, last_used_at FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL',
+      [keyHash],
+    );
+    if (!rows[0]) {
+      return c.json({ error: { message: 'API key not found', code: 404 } }, 404);
+    }
+
+    const { rows: usageRows } = await pgPool.query<{ calls: number; tokens: number }>(
+      `SELECT COUNT(*)::int AS calls,
+              COALESCE(SUM(total_tokens), 0)::int AS tokens
+       FROM llm_logs WHERE agent_id = $1
+       AND created_at >= CURRENT_DATE`,
+      [authUser.agent_id],
+    );
+    const usage = usageRows[0] || { calls: 0, tokens: 0 };
+
+    return c.json({
+      data: {
+        label: rows[0].label,
+        scopes: rows[0].scopes,
+        created_at: rows[0].created_at,
+        last_used_at: rows[0].last_used_at,
+        limit: 1000,
+        usage: usage.calls,
+        token_usage: usage.tokens,
+        is_free_tier: false,
+        rate_limit: { requests: 1000, interval: '1d' },
+      },
+    });
+  } catch (err) {
+    logger.error(`auth/key lookup failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to fetch key info', code: 500 } }, 500);
+  }
+});
+
 // DELETE /v1/apikeys/:hash — revoke a key
 apiKeyRoutes.delete('/apikeys/:hash', async (c) => {
   const hash = c.req.param('hash');

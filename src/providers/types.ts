@@ -99,6 +99,18 @@ export interface ModelInfo {
   };
   per_request_limits?: { max_tokens?: number; max_prompt_tokens?: number } | null;
   supported_parameters?: string[];
+  default_parameters?: {
+    temperature: number | null;
+    top_p: number | null;
+    top_k: number | null;
+    frequency_penalty: number | null;
+    presence_penalty: number | null;
+    repetition_penalty: number | null;
+  };
+  knowledge_cutoff?: string | null;
+  supported_voices?: null;
+  expiration_date?: null;
+  canonical_slug?: string;
 }
 
 export interface Provider {
