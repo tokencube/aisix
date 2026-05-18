@@ -23,8 +23,8 @@ services:
       CF_AIGW_BASE: ${CF_AIGW_BASE}
       CF_AIG_MASTER_KEY: ${CF_AIG_MASTER_KEY}
 
-      # Ollama (local embedding)
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # Ollama (on-compose-network)
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
 
       # Direct provider API keys (optional)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
@@ -48,9 +48,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      ollama:
+        condition: service_started
     restart: unless-stopped
-    extra_hosts:
-      - 'host.docker.internal:host-gateway'
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:8787/health').then(r=>r.ok?process.exit(0):process.exit(1))"]
       interval: 30s
@@ -89,6 +89,23 @@ services:
       timeout: 3s
       retries: 5
 
+  ollama:
+    image: ollama/ollama:0.13.2
+    container_name: router-ollama
+    volumes:
+      - ollamadata:/root/.ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h
+      OLLAMA_HOST: 0.0.0.0:11434
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+
   cloudflared:
     image: cloudflare/cloudflared:2025.6.1
     container_name: router-cloudflared
@@ -104,3 +121,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  ollamadata:

@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { getAuth } from '../middleware/auth.js';
 import { getProvider } from '../providers/registry.js';
-import { getModelProvider, calcModelCost } from '../lib/model-registry.js';
+import { getModelProvider, getModel, getModelRegistry, calcModelCost } from '../lib/model-registry.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
 import { pgPool } from '../db/pool.js';
+import type { EmbedResult } from '../providers/types.js';
 
 export const embeddingRoutes = new Hono();
 
@@ -14,6 +15,54 @@ interface EmbedRequestBody {
   input: string | string[];
   encoding_format?: 'float' | 'base64';
   dimensions?: number;
+}
+
+/** Find an embedding-capable model, falling back from the requested model. */
+function resolveEmbedModel(requestedModel: string): string {
+  const spec = getModel(requestedModel);
+  if (spec && spec.mode === 'embedding') return requestedModel;
+
+  // Find first available embedding model, preferring models-custom entries (ollama local)
+  const reg = getModelRegistry();
+  for (const [id, m] of Object.entries(reg)) {
+    if (m.mode === 'embedding' && getModel(id)) return id;
+  }
+  return requestedModel;
+}
+
+/** Try each provider's embed in sequence until one succeeds. */
+async function tryAllProviders(
+  embedModel: string,
+  body: EmbedRequestBody,
+): Promise<{ result: EmbedResult; providerName: string }> {
+  const tried: string[] = [];
+  const modelProvider = getModelProvider(embedModel);
+
+  // Order: model's designated provider → openrouter → ollama → cf-aigw
+  const order = [modelProvider, 'openrouter', 'ollama', 'cf-aigw'].filter(Boolean) as string[];
+
+  for (const pName of order) {
+    if (tried.includes(pName)) continue;
+    tried.push(pName);
+    const p = getProvider(pName);
+    if (!p?.embed) continue;
+
+    const r = await p.embed({
+      model: embedModel,
+      input: body.input,
+      encoding_format: body.encoding_format,
+      dimensions: body.dimensions,
+    });
+
+    if (r.success) return { result: r, providerName: pName };
+
+    // Non-retryable errors (model doesn't support embeddings on this provider) → try next
+    if (!r.retryable) continue;
+
+    // Retryable errors (network flakiness) → also try next rather than immediately failing
+  }
+
+  return { result: { success: false, error: 'All embedding providers failed', latency_ms: 0 }, providerName: tried[0] || 'unknown' };
 }
 
 embeddingRoutes.post('/embeddings', async (c) => {
@@ -49,29 +98,9 @@ embeddingRoutes.post('/embeddings', async (c) => {
     return c.json({ error: { message: 'model and input are required', code: 400 } }, 400);
   }
 
-  // Resolve provider: model registry → ollama → cf-aigw (CF AI Gateway has no embedding models)
-  const modelProvider = getModelProvider(body.model);
-  let providerName = modelProvider || 'ollama';
-  let provider = getProvider(providerName);
-  if (!provider?.embed) {
-    providerName = 'ollama';
-    provider = getProvider('ollama');
-  }
-  if (!provider?.embed) {
-    providerName = 'cf-aigw';
-    provider = getProvider('cf-aigw');
-  }
-  if (!provider?.embed) {
-    return c.json({ error: { message: 'No embedding provider available', code: 502 } }, 502);
-  }
-
+  const embedModel = resolveEmbedModel(body.model);
   const startTime = Date.now();
-  const result = await provider.embed({
-    model: body.model,
-    input: body.input,
-    encoding_format: body.encoding_format,
-    dimensions: body.dimensions,
-  });
+  const { result, providerName } = await tryAllProviders(embedModel, body);
 
   if (!result.success) {
     await insertLlmLog({
