@@ -144,6 +144,17 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
   return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
 }
 
+/** Middleware that returns 403 if authUser lacks all required scopes. */
+export function requireScope(...required: string[]) {
+  return async (c: Context, next: Next): Promise<Response | void> => {
+    const authUser: AuthUser | undefined = c.get('auth');
+    if (!authUser || !hasScope(authUser, ...required)) {
+      return c.json({ error: { message: 'Insufficient permissions', code: 403 } }, 403);
+    }
+    return next();
+  };
+}
+
 export function getAuth(c: Context): AuthUser | null {
   return c.get('auth') || null;
 }

@@ -16,7 +16,7 @@ vi.mock('../../../src/config.js', () => ({
 }));
 
 import { sha256hex } from '../../../src/lib/sha256.js';
-import { authMiddleware, getAuth, checkActivated } from '../../../src/middleware/auth.js';
+import { authMiddleware, getAuth, checkActivated, requireScope } from '../../../src/middleware/auth.js';
 import type { Context } from 'hono';
 
 // Re-import to get the mock reference
@@ -372,6 +372,64 @@ describe('getAuth', () => {
   test('returns null when auth not set', () => {
     const c = makeContext({});
     expect(getAuth(c)).toBeNull();
+  });
+});
+
+describe('requireScope', () => {
+  test('allows access when authUser has required scope', async () => {
+    const c = makeContext({});
+    c.set('auth', { agent_id: 'u_test', email: '', auth_method: 'api_key', scopes: ['chat:completions'] });
+    const next = vi.fn().mockResolvedValue(undefined);
+    await requireScope('chat:completions')(c, next);
+    expect(next).toHaveBeenCalled();
+  });
+
+  test('allows access with wildcard scope', async () => {
+    const c = makeContext({});
+    c.set('auth', { agent_id: 'u_test', email: '', auth_method: 'session', scopes: ['*'] });
+    const next = vi.fn().mockResolvedValue(undefined);
+    await requireScope('admin')(c, next);
+    expect(next).toHaveBeenCalled();
+  });
+
+  test('allows access when user has one of multiple required scopes', async () => {
+    const c = makeContext({});
+    c.set('auth', { agent_id: 'u_test', email: '', auth_method: 'api_key', scopes: ['embeddings'] });
+    const next = vi.fn().mockResolvedValue(undefined);
+    await requireScope('chat:completions', 'embeddings')(c, next);
+    expect(next).toHaveBeenCalled();
+  });
+
+  test('returns 403 when authUser lacks required scope', async () => {
+    const c = makeContext({});
+    c.set('auth', { agent_id: 'u_test', email: '', auth_method: 'api_key', scopes: ['credits:read'] });
+    const next = vi.fn();
+    const res = await requireScope('chat:completions')(c, next);
+    expect(res).toBeInstanceOf(Response);
+    if (res instanceof Response) {
+      expect(res.status).toBe(403);
+    }
+  });
+
+  test('returns 403 when no authUser set', async () => {
+    const c = makeContext({});
+    const next = vi.fn();
+    const res = await requireScope('chat:completions')(c, next);
+    expect(res).toBeInstanceOf(Response);
+    if (res instanceof Response) {
+      expect(res.status).toBe(403);
+    }
+  });
+
+  test('returns 403 with empty scopes array', async () => {
+    const c = makeContext({});
+    c.set('auth', { agent_id: 'u_test', email: '', auth_method: 'api_key', scopes: [] });
+    const next = vi.fn();
+    const res = await requireScope('chat:completions')(c, next);
+    expect(res).toBeInstanceOf(Response);
+    if (res instanceof Response) {
+      expect(res.status).toBe(403);
+    }
   });
 });
 

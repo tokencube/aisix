@@ -4,7 +4,7 @@ import { serve } from '@hono/node-server';
 import { logger } from './lib/logger.js';
 import { pgPool, runMigrations, seedAdminUser } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
-import { authMiddleware } from './middleware/auth.js';
+import { authMiddleware, requireScope } from './middleware/auth.js';
 import { homeRoutes } from './routes/home.js';
 import { playgroundRoutes } from './routes/playground_page.js';
 import { rankingsPageRoutes } from './routes/rankings_page.js';
@@ -73,19 +73,77 @@ app.route('/', rankingRoutes);  // /rankings JSON (shadowed by rankingsPageRoute
 // ── Protected routes ────────────────────────────────────────
 const protectedRoutes = new Hono();
 protectedRoutes.use('*', authMiddleware);
-protectedRoutes.route('/', chatRoutes);
+
+// Account management (no specific scope required)
 protectedRoutes.route('/', apiKeyRoutes);
 protectedRoutes.route('/', meRoutes);
 protectedRoutes.route('/', logRoutes);
-protectedRoutes.route('/', rankingRoutes);
-protectedRoutes.route('/', adminRoutes);
-protectedRoutes.route('/', anthropicRoutes);
-protectedRoutes.route('/', embeddingRoutes);
-protectedRoutes.route('/', imageRoutes);
-protectedRoutes.route('/', audioRoutes);
-protectedRoutes.route('/billing', billingRoutes);
-protectedRoutes.route('/', usageRoutes);
-	protectedRoutes.route('/', creditsRoutes);
+
+// Scope-gated route groups
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('chat:completions'));
+  r.route('/', chatRoutes);
+  r.route('/', anthropicRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('embeddings'));
+  r.route('/', embeddingRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('images:generations'));
+  r.route('/', imageRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('audio:speech'));
+  r.route('/', audioRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('credits:read'));
+  r.route('/', creditsRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('usage:read'));
+  r.route('/', usageRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('rankings:read'));
+  r.route('/', rankingRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('admin'));
+  r.route('/', adminRoutes);
+  protectedRoutes.route('/', r);
+})();
+
+(function () {
+  const r = new Hono();
+  r.use('*', requireScope('billing'));
+  r.route('/billing', billingRoutes);
+  protectedRoutes.route('/', r);
+})();
+
 app.route('/v1', protectedRoutes);
 
 // ── Start ───────────────────────────────────────────────────
