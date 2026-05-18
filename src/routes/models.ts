@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { getModelRegistry, getModel } from '../lib/model-registry.js';
 import { getProvider } from '../providers/registry.js';
 import { logger } from '../lib/logger.js';
+import { getRedis } from '../lib/redis.js';
 
 export const modelRoutes = new Hono();
 
@@ -61,6 +62,18 @@ let cachedModels: { object: string; data: ModelEntry[] } | null = null;
 let cacheTs = 0;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
+async function setRateLimitHeaders(c: any, limit = 5000) {
+  const redis = getRedis();
+  const rlKey = `rl:models:${new Date().toISOString().slice(0, 10)}`;
+  const count = redis ? await redis.incr(rlKey) : 0;
+  if (count === 1 && redis) await redis.expire(rlKey, 86400);
+  const remaining = Math.max(0, limit - count);
+  const resetAt = Math.floor(Date.now() / 1000) + 86400 - (Date.now() % 86400000) / 1000;
+  c.res.headers.set('X-RateLimit-Limit', String(limit));
+  c.res.headers.set('X-RateLimit-Remaining', String(remaining));
+  c.res.headers.set('X-RateLimit-Reset', String(Math.floor(resetAt)));
+}
+
 function filterBySearch(models: ModelEntry[], q: string): ModelEntry[] {
   const lower = q.toLowerCase();
   return models.filter(m =>
@@ -72,6 +85,7 @@ function filterBySearch(models: ModelEntry[], q: string): ModelEntry[] {
 }
 
 modelRoutes.get('/models', async (c) => {
+  await setRateLimitHeaders(c);
   const search = c.req.query('search') || '';
 
   if (config.mode === 'passthrough') {
