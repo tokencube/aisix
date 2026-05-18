@@ -216,7 +216,7 @@ describe('GET /models', () => {
     const m = body.data[0];
     expect(m.id).toBe('bare-model');
     expect(m.name).toBe('bare-model'); // display_name falsy → falls back to id
-    expect(m.owned_by).toBe('cf-aigw'); // litellm_provider falsy → falls back to provider
+    expect(m.owned_by).toBe('CF AI Gateway'); // litellm_provider falsy → falls back to provider → display name
     expect(m.created).toBe(0);
     expect(m.pricing.prompt).toBe('0.00000000');
     expect(m.pricing.completion).toBe('0.00000000');

@@ -59,6 +59,22 @@ interface ModelEntry {
   description?: string;
 }
 
+const PROVIDER_DISPLAY: Record<string, string> = {
+  'cf-aigw': 'CF AI Gateway',
+  openai: 'OpenAI',
+  xai: 'xAI',
+  ai21: 'AI21',
+  deepinfra: 'DeepInfra',
+};
+
+function toProviderDisplayName(raw: string): string {
+  if (PROVIDER_DISPLAY[raw]) return PROVIDER_DISPLAY[raw];
+  return raw
+    .split(/[_-]/)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 let cachedModels: { object: string; data: ModelEntry[] } | null = null;
 let cacheTs = 0;
 const CACHE_TTL_MS = 5 * 60 * 1000;
@@ -127,7 +143,7 @@ modelRoutes.get('/models', async (c) => {
       id,
       object: 'model',
       created: m.created || 0,
-      owned_by: m.litellm_provider || m.provider,
+      owned_by: toProviderDisplayName(m.litellm_provider || m.provider),
       provider: m.provider,
       name: m.display_name || id,
       canonical_slug: id,
@@ -191,7 +207,7 @@ modelRoutes.get('/models', async (c) => {
             id: lm.id,
             object: 'model',
             created: lm.created || Math.floor(Date.now() / 1000),
-            owned_by: lm.owned_by || name,
+            owned_by: toProviderDisplayName(lm.owned_by || name),
             provider: lm.owned_by || name,
             name: lm.name,
             canonical_slug: lm.id,
@@ -352,7 +368,7 @@ modelRoutes.get('/models/*', async (c) => {
             id: lm.id,
             object: 'model',
             created: lm.created || Math.floor(Date.now() / 1000),
-            owned_by: lm.owned_by || provider!.name,
+            owned_by: toProviderDisplayName(lm.owned_by || provider!.name),
             provider: lm.owned_by || provider!.name,
             name: lm.name,
             canonical_slug: lm.id,
