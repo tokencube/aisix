@@ -198,9 +198,16 @@ async function main() {
     if (merged[id]) {
       merged[id] = { ...merged[id], ...overrides };
     } else {
-      // Custom model not in LiteLLM — add it with minimal defaults
+      // Custom model not in LiteLLM — infer provider from model ID
+      const org = id.split('/')[0] || '';
+      const liteProvider = org;
+      const inferredProvider = PROVIDER_MAP[org] || 'openrouter';
       merged[id] = {
         name: id,
+        litellm_provider: liteProvider,
+        provider: inferredProvider,
+        display_name: makeDisplayName(id, liteProvider),
+        description: `${liteProvider} model`,
         mode: 'chat',
         created: Math.floor(Date.now() / 1000),
         max_tokens: 4096,
@@ -212,6 +219,8 @@ async function main() {
         supports_streaming: true,
         supports_tools: false,
         supports_json_mode: false,
+        input_modalities: ['text'],
+        output_modalities: ['text'],
         ...overrides,
       };
     }
