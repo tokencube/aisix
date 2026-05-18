@@ -24,14 +24,11 @@ function renderRankingsJS(lang: Lang): string {
 // ── Rankings ──
 async function loadRankings() {
   var T = ${JSON.stringify(jsT)};
-  var token = localStorage.getItem("router-session") || localStorage.getItem("router-apikey") || "";
-  if (!token) {
-    document.getElementById('rankings-body').innerHTML = '<tr><td colspan="6" class="empty">' + T.bill_need_login + '</td></tr>';
-    document.getElementById('rank-summary').textContent = '';
-    return;
-  }
   try {
-    var r = await fetch('/v1/rankings', { headers: { Authorization: 'Bearer ' + token } });
+    var headers = {};
+    var token = localStorage.getItem("router-session") || localStorage.getItem("router-apikey") || "";
+    if (token) headers = { Authorization: 'Bearer ' + token };
+    var r = await fetch('/v1/rankings', { headers: headers });
     if (!r.ok) {
       document.getElementById('rankings-body').innerHTML = '<tr><td colspan="6" class="empty">' + T.no_data_rankings + '</td></tr>';
       return;

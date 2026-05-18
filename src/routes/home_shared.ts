@@ -139,6 +139,41 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     hero_cta_get_api: '获得 API',
     sign_out: '退出',
     logged_in_as: '已登录：',
+    sidebar_providers: '提供商',
+    sidebar_capabilities: '能力',
+    sidebar_context: '上下文长度',
+    sidebar_pricing: '价格',
+    sidebar_free_only: '仅显示免费',
+    tab_all: '全部',
+    tab_text: '文本',
+    tab_image: '图像',
+    tab_audio: '音频',
+    tab_video: '视频',
+    model_card_context: '上下文',
+    model_card_chat: '对话',
+    model_card_copy: '复制 ID',
+    model_card_copied: '已复制',
+    load_more: '加载更多',
+    showing_results: (n: number, total: number) => `显示 ${n} / 共 ${total.toLocaleString()} 个模型`,
+    model_detail_title: '模型详情',
+    model_detail_chat: '使用此模型对话',
+    model_detail_copy: '复制模型 ID',
+    model_detail_context: '上下文窗口',
+    model_detail_max_output: '最大输出',
+    model_detail_pricing_title: '定价 (每百万 Token)',
+    model_detail_pricing_prompt: '输入',
+    model_detail_pricing_completion: '输出',
+    model_detail_pricing_image: '图像',
+    model_detail_pricing_cache_read: '缓存读取',
+    model_detail_pricing_cache_write: '缓存写入',
+    model_detail_caps_title: '能力',
+    model_detail_input_modalities: '输入模态',
+    model_detail_output_modalities: '输出模态',
+    model_detail_provider: '提供商',
+    model_detail_created: '发布时间',
+    model_detail_fallback: '降级模型',
+    detail_not_found: '未找到模型',
+    detail_back_home: '← 返回模型列表',
   },
   en: {
     title: 'ZeroRouter — AI Model Gateway',
@@ -276,6 +311,41 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     hero_cta_get_api: 'Get API',
     sign_out: 'Sign Out',
     logged_in_as: 'Signed in as:',
+    sidebar_providers: 'Providers',
+    sidebar_capabilities: 'Capabilities',
+    sidebar_context: 'Context Length',
+    sidebar_pricing: 'Pricing',
+    sidebar_free_only: 'Free only',
+    tab_all: 'All',
+    tab_text: 'Text',
+    tab_image: 'Image',
+    tab_audio: 'Audio',
+    tab_video: 'Video',
+    model_card_context: 'Context',
+    model_card_chat: 'Chat',
+    model_card_copy: 'Copy ID',
+    model_card_copied: 'Copied',
+    load_more: 'Load More',
+    showing_results: (n: number, total: number) => `Showing ${n} of ${total.toLocaleString()} models`,
+    model_detail_title: 'Model Detail',
+    model_detail_chat: 'Chat with this model',
+    model_detail_copy: 'Copy Model ID',
+    model_detail_context: 'Context Window',
+    model_detail_max_output: 'Max Output',
+    model_detail_pricing_title: 'Pricing (per 1M tokens)',
+    model_detail_pricing_prompt: 'Prompt',
+    model_detail_pricing_completion: 'Completion',
+    model_detail_pricing_image: 'Image',
+    model_detail_pricing_cache_read: 'Cache Read',
+    model_detail_pricing_cache_write: 'Cache Write',
+    model_detail_caps_title: 'Capabilities',
+    model_detail_input_modalities: 'Input Modalities',
+    model_detail_output_modalities: 'Output Modalities',
+    model_detail_provider: 'Provider',
+    model_detail_created: 'Released',
+    model_detail_fallback: 'Fallback',
+    detail_not_found: 'Model not found',
+    detail_back_home: '← Back to models',
   },
 };
 
@@ -511,6 +581,99 @@ a:hover { color:var(--accent-hover); }
   .apikey-create { flex-direction:column; }
   .apikey-create .form-group { width:100%; }
   .user-bar { flex-direction:column; gap:6px; align-items:start; }
+}
+
+/* ── 2-Column Layout ── */
+.layout { display:flex; gap:24px; max-width:1280px; margin:0 auto; padding:16px 24px; }
+.sidebar { width:250px; flex-shrink:0; position:sticky; top:calc(var(--nav-h) + 16px); align-self:flex-start; max-height:calc(100vh - var(--nav-h) - 32px); overflow-y:auto; }
+.content-area { flex:1; min-width:0; }
+
+/* ── Sidebar ── */
+.sidebar-section { margin-bottom:18px; }
+.sidebar-section h4 { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-dim); margin-bottom:8px; }
+.sidebar-section .provider-opt { display:flex; align-items:center; justify-content:space-between; padding:3px 0; font-size:12px; cursor:pointer; color:var(--text-dim); transition:color 0.1s; }
+.sidebar-section .provider-opt:hover { color:var(--text); }
+.sidebar-section .provider-opt.active { color:var(--text); font-weight:600; }
+.sidebar-section .provider-opt .prov-count { font-size:10px; color:var(--text-faint); background:#f5f5f5; padding:1px 6px; border-radius:8px; }
+.sidebar-section .chip-row { display:flex; flex-wrap:wrap; gap:4px; }
+.sidebar-section .chip { padding:3px 8px; font-size:11px; border:1px solid var(--border); border-radius:4px; cursor:pointer; background:var(--surface); color:var(--text-dim); transition:all 0.12s; }
+.sidebar-section .chip:hover { border-color:#999; color:var(--text); }
+.sidebar-section .chip.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.sidebar-range { display:flex; gap:4px; align-items:center; }
+.sidebar-range input { width:100%; padding:5px 8px; font-size:11px; background:var(--surface); border:1px solid var(--border); border-radius:4px; font-family:inherit; }
+.sidebar-range input:focus { border-color:var(--accent); outline:none; }
+.sidebar-section label.checkbox-label { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-dim); cursor:pointer; text-transform:none; letter-spacing:0; font-weight:400; }
+.sidebar-section label.checkbox-label input { width:auto; }
+
+/* ── Content Header ── */
+.content-header { display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+.content-header .search-input { flex:1; min-width:180px; padding:8px 12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); font-size:13px; font-family:inherit; }
+.content-header .search-input:focus { border-color:var(--accent); outline:none; box-shadow:0 0 0 2px rgba(0,0,0,0.06); }
+.content-header select { padding:8px 12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); font-size:13px; color:var(--text); font-family:inherit; }
+.content-header .result-count { font-size:12px; color:var(--text-faint); white-space:nowrap; }
+
+/* ── Modality Tabs ── */
+.tabs-bar { display:flex; gap:0; border-bottom:1px solid var(--border); margin-bottom:14px; overflow-x:auto; }
+.tabs-bar button { padding:7px 14px; font-size:12px; cursor:pointer; color:var(--text-dim); border:none; border-bottom:2px solid transparent; background:none; transition:all 0.12s; white-space:nowrap; font-family:inherit; }
+.tabs-bar button:hover { color:var(--text); }
+.tabs-bar button.active { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+.tab-count { font-size:10px; color:var(--text-faint); margin-left:2px; }
+
+/* ── Model Cards ── */
+.model-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:10px; }
+.model-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px; transition:border-color 0.15s, box-shadow 0.15s; cursor:pointer; display:flex; flex-direction:column; }
+.model-card:hover { border-color:#bbb; box-shadow:0 2px 12px rgba(0,0,0,0.06); }
+.model-card .card-top { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.model-card .prov-icon { width:22px; height:22px; border-radius:4px; background:#f0f0f0; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; color:var(--text-dim); flex-shrink:0; text-transform:uppercase; }
+.model-card .model-name { font-weight:600; font-size:13px; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.model-card .card-desc { font-size:11px; color:var(--text-faint); margin-bottom:8px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; line-height:1.5; flex:1; }
+.model-card .card-meta { display:flex; gap:14px; align-items:center; font-size:11px; color:var(--text-faint); }
+.model-card .card-meta .meta-val { color:var(--text-dim); font-weight:500; }
+.model-card .card-badges { display:flex; gap:4px; margin-top:8px; flex-wrap:wrap; }
+.model-card .card-actions { display:flex; gap:6px; margin-top:8px; }
+.model-card .card-actions button { padding:4px 10px; font-size:11px; border-radius:4px; cursor:pointer; transition:all 0.12s; }
+.model-card .card-actions .btn-chat { background:var(--accent); color:#fff; border:none; }
+.model-card .card-actions .btn-chat:hover { background:var(--accent-hover); }
+.model-card .card-actions .btn-copy { background:var(--surface); color:var(--text-dim); border:1px solid var(--border); }
+.model-card .card-actions .btn-copy:hover { background:#f5f5f5; color:var(--text); }
+
+/* ── Load More ── */
+.load-more-wrap { display:flex; justify-content:center; margin-top:20px; }
+.load-more-wrap button { padding:8px 28px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); font-size:13px; cursor:pointer; color:var(--text); font-family:inherit; transition:all 0.12s; }
+.load-more-wrap button:hover { background:#f5f5f5; border-color:#999; }
+.load-more-wrap button:disabled { opacity:0.3; cursor:default; }
+
+/* ── Model Detail Page ── */
+.model-detail { max-width:800px; }
+.model-detail .detail-top { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.model-detail .detail-top .prov-icon { width:32px; height:32px; border-radius:6px; background:#f0f0f0; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:var(--text-dim); flex-shrink:0; }
+.model-detail .detail-top h1 { font-size:20px; font-weight:700; letter-spacing:-0.3px; }
+.model-detail .detail-top .prov { font-size:12px; color:var(--text-faint); }
+.model-detail .detail-desc { font-size:14px; color:var(--text-dim); line-height:1.7; margin-bottom:20px; }
+.model-detail .detail-grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px; }
+@media (max-width:600px) { .model-detail .detail-grid { grid-template-columns:1fr; } }
+.model-detail .detail-card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; }
+.model-detail .detail-card h3 { font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-dim); margin-bottom:10px; }
+.model-detail .detail-card table { width:100%; }
+.model-detail .detail-card td { padding:4px 0; font-size:13px; border-bottom:1px solid #f8f8f8; }
+.model-detail .detail-card td:first-child { color:var(--text-faint); width:100px; }
+.model-detail .detail-card td:last-child { color:var(--text); font-weight:500; }
+.model-detail .detail-actions { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
+.model-detail .detail-actions .btn-chat { padding:10px 22px; background:var(--accent); color:#fff; border:none; border-radius:var(--radius); font-size:14px; font-weight:600; cursor:pointer; font-family:inherit; }
+.model-detail .detail-actions .btn-chat:hover { background:var(--accent-hover); }
+.model-detail .detail-actions .btn-back { padding:10px 22px; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:var(--radius); font-size:14px; cursor:pointer; text-decoration:none; font-family:inherit; }
+.model-detail .detail-actions .btn-back:hover { background:#f5f5f5; }
+
+/* ── Mobile: sidebar → top, single-col cards ── */
+@media (max-width:768px) {
+  .layout { flex-direction:column; padding:12px; }
+  .sidebar { width:100%; position:static; max-height:none; border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:4px; }
+  .sidebar-section { margin-bottom:10px; }
+  .model-grid { grid-template-columns:1fr; }
+  .content-header { flex-direction:column; align-items:stretch; }
+  .content-header .search-input { min-width:0; }
+  .tabs-bar { gap:0; }
+  .tabs-bar button { padding:6px 10px; font-size:11px; }
 }
 `;
 
