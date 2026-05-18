@@ -121,6 +121,12 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
   const maxInput = m.max_input_tokens || m.max_tokens || 4096;
   const maxOutput = m.max_output_tokens || m.max_tokens || 4096;
 
+  // Compute upstream_model_id — OpenRouter uses {provider}/{model} convention
+  let upstream_id: string | undefined;
+  if (provider === 'openrouter' && m.litellm_provider !== 'openrouter' && !id.includes('/')) {
+    upstream_id = `${m.litellm_provider}/${id}`;
+  }
+
   // Build input/output modality lists
   const inputMods: string[] = ['text'];
   if (m.supports_vision) inputMods.push('image');
@@ -133,6 +139,7 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
     display_name: makeDisplayName(id, m.litellm_provider || provider),
     litellm_provider: m.litellm_provider,
     mode: 'chat',
+    upstream_model_id: upstream_id,
     created: Math.floor(Date.now() / 1000),
     max_tokens: maxInput,
     max_input_tokens: maxInput,
