@@ -33,6 +33,7 @@ vi.mock('../../src/lib/model-registry.js', () => ({
   calcModelCost: vi.fn(() => 0),
   isModelDisabled: vi.fn(() => false),
   isProviderDisabled: vi.fn(() => false),
+  resolveModelId: vi.fn(() => ({})),
 }));
 
 vi.mock('../../src/lib/retry.js', () => ({

@@ -132,6 +132,11 @@ vi.mock('../../src/lib/model-registry.js', () => ({
   isModelDisabled: vi.fn().mockReturnValue(false),
   isProviderDisabled: vi.fn().mockReturnValue(false),
   reloadModelRegistry: vi.fn(),
+  resolveModelId: vi.fn((shortName: string) => {
+    if (shortName === 'test-model' || shortName === 'fallback-model') return { modelId: shortName };
+    if (shortName === 'ambiguous-model') return { candidates: ['deepseek/deepseek-chat', 'deepseek/deepseek-chat-v2.5'] };
+    return {};
+  }),
 }));
 
 vi.mock('../../src/providers/registry.js', () => ({

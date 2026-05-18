@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { config } from '../config.js';
 import { pgPool } from '../db/pool.js';
 import { getProvider } from '../providers/registry.js';
-import { getModel, getModelProvider, calcModelCost, isModelDisabled, isProviderDisabled } from '../lib/model-registry.js';
+import { getModel, getModelProvider, calcModelCost, isModelDisabled, isProviderDisabled, resolveModelId } from '../lib/model-registry.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
@@ -126,7 +126,7 @@ function stripProviderPrefix(modelId: string): string {
   return modelId;
 }
 
-/** Resolve provider for a model ID, with passthrough fallback for OpenRouter models. */
+/** Resolve provider for a model ID, with fuzzy matching + passthrough fallback. */
 export function resolveProviderForModel(modelId: string): string | undefined {
   // 1. Exact registry match
   const fromRegistry = getModelProvider(modelId);
@@ -138,22 +138,33 @@ export function resolveProviderForModel(modelId: string): string | undefined {
     const prefix = modelId.slice(0, slash);
     const mapped = PROVIDER_PREFIX_MAP[prefix];
     if (mapped) {
-      // Re-check registry for the unprefixed model — if found, honour the prefix override
       const unprefixed = modelId.slice(slash + 1);
       if (getModel(unprefixed)) return mapped;
-      // If the unprefixed model isn't registered either, still route by prefix
       return mapped;
     }
   }
 
-  // 3. Passthrough: any model not in registry → OpenRouter (universal proxy)
+  // 3. Fuzzy match: try to resolve short names like "deepseek-chat" → "deepseek/deepseek-chat"
+  const resolved = resolveModelId(modelId);
+  if (resolved.modelId) {
+    return getModelProvider(resolved.modelId) ?? 'openrouter';
+  }
+
+  // 4. Passthrough: any model not in registry → OpenRouter (universal proxy)
   return 'openrouter';
 }
 
 async function resolveAndCall(body: ChatRequestBody) {
   const modelId = body.model;
 
-  const providerName = resolveProviderForModel(modelId);
+  // Resolve short model names (e.g. "deepseek-chat" → "deepseek/deepseek-chat")
+  const resolvedModel = resolveModelId(modelId);
+  if (resolvedModel.candidates) {
+    return { error: { message: `Ambiguous model "${modelId}" matches multiple models. Use the full ID: ${resolvedModel.candidates.slice(0, 5).join(', ')}`, code: 400 }, status: 400 as const };
+  }
+  const effectiveModelId = resolvedModel.modelId ?? modelId;
+
+  const providerName = resolveProviderForModel(effectiveModelId);
   if (!providerName) {
     return { error: { message: `Unknown model: ${modelId}`, code: 400 }, status: 400 as const };
   }
@@ -164,8 +175,8 @@ async function resolveAndCall(body: ChatRequestBody) {
   }
 
   // Resolve model spec: strip provider prefix for lookup (e.g. "cf/deepseek-chat" → "deepseek-chat")
-  const modelSpec = getModel(modelId) ?? getModel(stripProviderPrefix(modelId));
-  const upstreamId = modelSpec?.upstream_model_id ?? modelId;
+  const modelSpec = getModel(effectiveModelId) ?? getModel(stripProviderPrefix(effectiveModelId));
+  const upstreamId = modelSpec?.upstream_model_id ?? effectiveModelId;
 
   const req: ChatRequest = {
     model: upstreamId,
@@ -269,11 +280,18 @@ chatRoutes.post('/chat/completions', async (c) => {
     return c.json({ error: { message: 'model and messages are required', code: 400 } }, 400);
   }
 
-  // Reject disabled models early
-  if (isModelDisabled(body.model)) {
-    return c.json({ error: { message: `Model is disabled: ${body.model}`, code: 403 } }, 403);
+  // Resolve short model names (e.g. "deepseek-chat" → "deepseek/deepseek-chat")
+  const effectiveModel = resolveModelId(body.model);
+  if (effectiveModel.candidates) {
+    return c.json({ error: { message: `Ambiguous model "${body.model}" matches multiple models. Use the full ID: ${effectiveModel.candidates.slice(0, 5).join(', ')}`, code: 400 } }, 400);
   }
-  const modelProvider = resolveProviderForModel(body.model);
+  const resolvedModel = effectiveModel.modelId ?? body.model;
+
+  // Reject disabled models early
+  if (isModelDisabled(resolvedModel)) {
+    return c.json({ error: { message: `Model is disabled: ${resolvedModel}`, code: 403 } }, 403);
+  }
+  const modelProvider = resolveProviderForModel(resolvedModel);
   if (modelProvider && isProviderDisabled(modelProvider)) {
     return c.json({ error: { message: `Provider is disabled: ${modelProvider}`, code: 403 } }, 403);
   }
@@ -286,7 +304,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     }
     if (body.stream) {
       return provider.chatStream({
-        model: body.model,
+        model: resolvedModel,
         messages: body.messages,
         temperature: body.temperature,
         max_tokens: body.max_tokens,
@@ -296,7 +314,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       });
     }
     const result = await provider.chat({
-      model: body.model,
+      model: resolvedModel,
       messages: body.messages,
       temperature: body.temperature,
       max_tokens: body.max_tokens,
@@ -331,7 +349,14 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   // Streaming path — tee stream to bill actual tokens
   if (body.stream) {
-    const providerName = resolveProviderForModel(body.model);
+    // Resolve short model names first
+    const streamResolved = resolveModelId(body.model);
+    if (streamResolved.candidates) {
+      return c.json({ error: { message: `Ambiguous model "${body.model}" matches multiple models. Use the full ID: ${streamResolved.candidates.slice(0, 5).join(', ')}`, code: 400 } }, 400);
+    }
+    const streamModelId = streamResolved.modelId ?? body.model;
+
+    const providerName = resolveProviderForModel(streamModelId);
     if (!providerName) {
       return c.json({ error: { message: `Unknown model: ${body.model}`, code: 400 } }, 400);
     }
@@ -341,8 +366,8 @@ chatRoutes.post('/chat/completions', async (c) => {
     }
 
     // Resolve upstream model ID for prefixed models (e.g. "cf/deepseek-chat" → "deepseek/deepseek-chat")
-    const streamSpec = getModel(body.model) ?? getModel(stripProviderPrefix(body.model));
-    const streamUpstreamId = streamSpec?.upstream_model_id ?? body.model;
+    const streamSpec = getModel(streamModelId) ?? getModel(stripProviderPrefix(streamModelId));
+    const streamUpstreamId = streamSpec?.upstream_model_id ?? streamModelId;
 
     const startTime = Date.now();
     const upstream = await provider.chatStream({
@@ -361,7 +386,7 @@ chatRoutes.post('/chat/completions', async (c) => {
 
       // Bill failed streams too — upstream may still charge
       const maxTok = body.max_tokens || 4096;
-      const failCost = calcModelCost(body.model, 0, maxTok);
+      const failCost = calcModelCost(streamModelId, 0, maxTok);
       if (failCost > 0 && authUser.auth_method !== 'router_token') {
         const failCostCents = Math.round(failCost * 100);
         await pgPool.query(
@@ -371,7 +396,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       }
       await insertLlmLog({
         agent_id: callerAgentId,
-        model: body.model,
+        model: streamModelId,
         provider: providerName,
         prompt_tokens: 0,
         completion_tokens: maxTok,
@@ -411,7 +436,7 @@ chatRoutes.post('/chat/completions', async (c) => {
           const usage = extractStreamUsage(streamText);
           const actualPrompt = usage?.prompt_tokens ?? 0;
           const actualCompletion = usage?.completion_tokens ?? (body.max_tokens || 4096);
-          const streamCost = calcModelCost(body.model, actualPrompt, actualCompletion);
+          const streamCost = calcModelCost(streamModelId, actualPrompt, actualCompletion);
 
           // Bill actual tokens (await — Node.js doesn't support waitUntil)
           if (streamCost > 0 && authUser.auth_method !== 'router_token') {
@@ -423,7 +448,7 @@ chatRoutes.post('/chat/completions', async (c) => {
           }
           await insertLlmLog({
             agent_id: callerAgentId,
-            model: body.model,
+            model: streamModelId,
             provider: providerName,
             prompt_tokens: actualPrompt,
             completion_tokens: actualCompletion,
@@ -456,7 +481,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   if ('error' in resolved) {
     await insertLlmLog({
       agent_id: callerAgentId,
-      model: body.model,
+      model: resolvedModel,
       provider: 'unknown',
       prompt_tokens: 0,
       completion_tokens: 0,
@@ -470,7 +495,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   }
 
   const cost = calcModelCost(
-    body.model,
+    resolvedModel,
     resolved.usage.prompt_tokens,
     resolved.usage.completion_tokens,
   );
@@ -488,7 +513,7 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   await insertLlmLog({
     agent_id: callerAgentId,
-    model: body.model,
+    model: resolvedModel,
     provider: resolved.provider,
     prompt_tokens: resolved.usage.prompt_tokens,
     completion_tokens: resolved.usage.completion_tokens,

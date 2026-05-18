@@ -135,6 +135,65 @@ export function getModelProvider(modelId: string): string | undefined {
   return m.provider || undefined;
 }
 
+export interface ModelResolveResult {
+  /** Full model ID (e.g. "deepseek/deepseek-chat") if resolved */
+  modelId?: string;
+  /** Multiple matches found — caller should return 400 with suggestions */
+  candidates?: string[];
+}
+
+/**
+ * Resolve a short model name to its full registry key.
+ *
+ * OpenRouter auto-resolves "deepseek-chat" → "deepseek/deepseek-chat" by picking the most
+ * popular match. We search the registry for models whose last segment (after the final "/")
+ * matches the input, plus any exact-registry matches.
+ *
+ * Returns { modelId } if exactly one match, { candidates } if ambiguous, or {} if none.
+ */
+export function resolveModelId(shortName: string): ModelResolveResult {
+  const reg = getModelRegistry();
+  const enabled = getModelList().map(m => m.id);
+  const enabledSet = new Set(enabled);
+
+  // 1. Exact match in enabled models
+  if (enabledSet.has(shortName)) {
+    return { modelId: shortName };
+  }
+
+  // 2. Fuzzy: match against last segment (after final "/")
+  const candidates: string[] = [];
+  for (const id of enabled) {
+    const lastSegment = id.slice(id.lastIndexOf('/') + 1);
+    if (lastSegment === shortName) {
+      candidates.push(id);
+    }
+  }
+
+  if (candidates.length === 1) {
+    return { modelId: candidates[0] };
+  }
+  if (candidates.length > 1) {
+    return { candidates };
+  }
+
+  // 3. Substring match as fallback (only if no segment match)
+  const substr: string[] = [];
+  for (const id of enabled) {
+    if (id.includes(shortName)) {
+      substr.push(id);
+    }
+  }
+  if (substr.length === 1) {
+    return { modelId: substr[0] };
+  }
+  if (substr.length > 1) {
+    return { candidates: substr };
+  }
+
+  return {};
+}
+
 /** Reload registry from disk (for hot-reload / testing) */
 export function reloadModelRegistry(): void {
   registry = null;
