@@ -90,6 +90,26 @@ export function extractStreamUsage(sseText: string): { prompt_tokens: number; co
   return null;
 }
 
+/** Log a failed chat attempt before returning an error response. */
+async function logFailedCall(params: {
+  agent_id: string;
+  model?: string;
+  error_message: string;
+}): Promise<void> {
+  await insertLlmLog({
+    agent_id: params.agent_id,
+    model: params.model || 'unknown',
+    provider: 'unknown',
+    prompt_tokens: 0,
+    completion_tokens: 0,
+    total_tokens: 0,
+    cost_usd: 0,
+    latency_ms: 0,
+    status: 'error',
+    error_message: params.error_message,
+  });
+}
+
 export function isRetryableError(error?: string): boolean {
   if (!error) return false;
   if (/\b(429|502|503)\b/.test(error)) return true;
@@ -268,6 +288,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     c.res.headers.set('X-RateLimit-Remaining', String(remaining));
     c.res.headers.set('X-RateLimit-Reset', String(Math.floor(resetAt)));
     if (count > 1000) {
+      await logFailedCall({ agent_id: callerAgentId, model: 'unknown', error_message: 'Rate limit exceeded' });
       return c.json({ error: { message: 'Rate limit exceeded. Max 1000 calls per day.', code: 429 } }, 429);
     }
   }
@@ -292,10 +313,12 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   // Reject disabled models early
   if (isModelDisabled(resolvedModel)) {
+    await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: `Model is disabled: ${resolvedModel}` });
     return c.json({ error: { message: `Model is disabled: ${resolvedModel}`, code: 403 } }, 403);
   }
   const modelProvider = resolveProviderForModel(resolvedModel);
   if (modelProvider && isProviderDisabled(modelProvider)) {
+    await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: `Provider is disabled: ${modelProvider}` });
     return c.json({ error: { message: `Provider is disabled: ${modelProvider}`, code: 403 } }, 403);
   }
 
@@ -303,6 +326,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   if (config.mode === 'passthrough') {
     const provider = getProvider('cf-aigw');
     if (!provider || !provider.chat || !provider.chatStream) {
+      await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: 'CF AI Gateway provider not available' });
       return c.json({ error: { message: 'CF AI Gateway provider not available', code: 502 } }, 502);
     }
     if (body.stream) {
@@ -327,6 +351,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     });
     if (!result.success) {
       const msg = result.error || 'LLM call failed';
+      await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: msg });
       return c.json({ error: { message: msg, code: mapErrorCode(msg, 502) } }, 502);
     }
     return c.json(makeChatCompletion({
@@ -346,6 +371,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       [callerAgentId],
     );
     if (!balRows[0] || Number(balRows[0].balance_cents) <= 0) {
+      await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: 'Insufficient balance' });
       return c.json({ error: { message: 'Insufficient balance. Top up to continue.', code: 402 } }, 402);
     }
   }

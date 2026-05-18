@@ -45,6 +45,7 @@ export function generateVoucherCode(): string {
 }
 
 export const adminRoutes = new Hono();
+export const adminAuthRoutes = new Hono();
 
 function isAdmin(c: any): boolean {
   const authUser = getAuth(c);
@@ -59,8 +60,8 @@ export function issueSessionToken(agentId: string): string {
   return `${agentId}.${ts}.${sig}`;
 }
 
-// POST /v1/auth/admin/login — admin email+password login
-adminRoutes.post('/auth/admin/login', async (c) => {
+// POST /v1/auth/admin/login — admin email+password login (NO auth middleware)
+adminAuthRoutes.post('/auth/admin/login', async (c) => {
   let body: { email?: string; password?: string };
   try {
     body = await c.req.json();

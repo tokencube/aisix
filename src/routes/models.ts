@@ -12,6 +12,7 @@ interface ModelEntry {
   object: string;
   created: number;
   owned_by: string;
+  provider?: string;
   name?: string;
   canonical_slug?: string;
   context_length?: number;
@@ -127,6 +128,7 @@ modelRoutes.get('/models', async (c) => {
       object: 'model',
       created: m.created || 0,
       owned_by: m.litellm_provider || m.provider,
+      provider: m.provider,
       name: m.display_name || id,
       canonical_slug: id,
       context_length: m.max_input_tokens,
@@ -190,6 +192,7 @@ modelRoutes.get('/models', async (c) => {
             object: 'model',
             created: lm.created || Math.floor(Date.now() / 1000),
             owned_by: lm.owned_by || name,
+            provider: lm.owned_by || name,
             name: lm.name,
             canonical_slug: lm.id,
             description: lm.description,
@@ -267,6 +270,7 @@ function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: s
     object: 'model' as const,
     created: m.created || 0,
     owned_by: m.litellm_provider || m.provider,
+    provider: m.provider,
     name: m.display_name || modelId,
     canonical_slug: modelId,
     context_length: m.max_input_tokens,
@@ -349,6 +353,7 @@ modelRoutes.get('/models/*', async (c) => {
             object: 'model',
             created: lm.created || Math.floor(Date.now() / 1000),
             owned_by: lm.owned_by || provider!.name,
+            provider: lm.owned_by || provider!.name,
             name: lm.name,
             canonical_slug: lm.id,
             description: lm.description,

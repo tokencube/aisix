@@ -19,7 +19,7 @@ import { apiKeyRoutes } from './routes/apikeys.js';
 import { meRoutes } from './routes/me.js';
 import { logRoutes } from './routes/logs.js';
 import { rankingRoutes } from './routes/rankings.js';
-import { adminRoutes } from './routes/admin.js';
+import { adminRoutes, adminAuthRoutes } from './routes/admin.js';
 import { anthropicRoutes } from './routes/anthropic.js';
 import { embeddingRoutes } from './routes/embeddings.js';
 import { imageRoutes } from './routes/images.js';
@@ -67,6 +67,7 @@ app.route('/', modelDetailRoutes);
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
+app.route('/v1', adminAuthRoutes); // /v1/auth/admin/login — no auth required
 app.route('/', rankingRoutes);  // /rankings JSON (shadowed by rankingsPageRoutes for browsers)
 
 // ── Protected routes ────────────────────────────────────────
