@@ -65,6 +65,7 @@ const PROVIDER_DISPLAY: Record<string, string> = {
   xai: 'xAI',
   ai21: 'AI21',
   deepinfra: 'DeepInfra',
+  azure_ai: 'Azure AI',
 };
 
 function toProviderDisplayName(raw: string): string {
