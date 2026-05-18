@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import type { EmbedRequest, EmbedResult, Provider } from './types.js';
 
 interface OllamaEmbedResponse {
-  embedding: number[];
+  embeddings: number[][];
 }
 
 async function embed(req: EmbedRequest): Promise<EmbedResult> {
@@ -17,7 +17,7 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
     const embeddings: number[][] = [];
 
     for (const text of input) {
-      const res = await fetch(`${baseUrl}/api/embeddings`, {
+      const res = await fetch(`${baseUrl}/api/embed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: req.model, input: text }),
@@ -30,10 +30,10 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
       }
 
       const json = (await res.json()) as OllamaEmbedResponse;
-      if (!json.embedding?.length) {
+      if (!json.embeddings?.[0]?.length) {
         return { success: false, error: 'Empty embedding from Ollama', latency_ms: Date.now() - start };
       }
-      embeddings.push(json.embedding);
+      embeddings.push(json.embeddings[0]);
     }
 
     return {

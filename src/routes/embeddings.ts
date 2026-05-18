@@ -49,17 +49,17 @@ embeddingRoutes.post('/embeddings', async (c) => {
     return c.json({ error: { message: 'model and input are required', code: 400 } }, 400);
   }
 
-  // Resolve provider: model registry → cf-aigw (supports embeddings via CF AI Gateway) → ollama
+  // Resolve provider: model registry → ollama → cf-aigw (CF AI Gateway has no embedding models)
   const modelProvider = getModelProvider(body.model);
-  let providerName = modelProvider || 'cf-aigw';
+  let providerName = modelProvider || 'ollama';
   let provider = getProvider(providerName);
-  if (!provider?.embed) {
-    providerName = 'cf-aigw';
-    provider = getProvider('cf-aigw');
-  }
   if (!provider?.embed) {
     providerName = 'ollama';
     provider = getProvider('ollama');
+  }
+  if (!provider?.embed) {
+    providerName = 'cf-aigw';
+    provider = getProvider('cf-aigw');
   }
   if (!provider?.embed) {
     return c.json({ error: { message: 'No embedding provider available', code: 502 } }, 502);
