@@ -64,7 +64,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
           return next();
         }
       }
-    } catch {}
+    } catch (e) { console.error('[auth] API key lookup error:', e) }
 
     // Try session token format (agentId.timestamp.signature) — used by homepage JS
     const parts = apiKeyRaw.split('.');
@@ -90,7 +90,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
               auth_method: 'session',
             } as AuthUser);
             return next();
-          } catch {}
+          } catch (e) { console.error('[auth] Session token activation check error:', e) }
         }
       }
     }
@@ -124,7 +124,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
               auth_method: 'session',
             } as AuthUser);
             return next();
-          } catch {}
+          } catch (e) { console.error('[auth] Cookie session activation check error:', e) }
         }
       }
     }
