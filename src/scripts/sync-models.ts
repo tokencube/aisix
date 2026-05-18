@@ -70,9 +70,23 @@ interface ModelSpec {
 }
 
 // LiteLLM provider → our internal provider routing
+//   - deepseek → cf-aigw (CF AI Gateway has DeepSeek V4 Pro/Flash)
+//   - openrouter → openrouter (works for DeepSeek/Meta/Mistral from HK; Anthropic/OpenAI/Google blocked)
+//   - all others → openrouter (best-effort universal proxy; may be unavailable from HK)
 const PROVIDER_MAP: Record<string, string> = {
   deepseek: 'cf-aigw',
   openrouter: 'openrouter',
+  anthropic: 'openrouter',        // blocked HK, but correct routing
+  openai: 'openrouter',           // blocked HK
+  google: 'openrouter',           // blocked HK
+  bedrock: 'openrouter',
+  azure: 'openrouter',
+  vertex_ai: 'openrouter',
+  mistral: 'openrouter',          // verified working from HK via OpenRouter
+  meta_llama: 'openrouter',       // verified working from HK via OpenRouter
+  cohere: 'openrouter',
+  xai: 'openrouter',
+  qwen: 'openrouter',
 };
 
 function makeDisplayName(id: string, provider: string): string {
