@@ -23,8 +23,18 @@ interface CfChatResponse {
 const base = () => config.cfAigw.base;
 const token = () => config.cfAigw.masterKey;
 
+function stripProviderPrefix(modelId: string): string {
+  const prefixes = ['cf/', 'deepseek/', 'openrouter/', 'ollama/'];
+  for (const p of prefixes) {
+    if (modelId.startsWith(p)) return modelId.slice(p.length);
+  }
+  return modelId;
+}
+
 function upstreamModel(modelId: string): string {
-  return getModel(modelId)?.upstream_model_id ?? modelId;
+  return getModel(modelId)?.upstream_model_id
+    ?? getModel(stripProviderPrefix(modelId))?.upstream_model_id
+    ?? modelId;
 }
 
 async function chat(req: ChatRequest): Promise<ChatResult> {

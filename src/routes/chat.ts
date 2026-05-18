@@ -109,12 +109,44 @@ export function mapErrorCode(error: string, status: number): string {
   return 'server_error';
 }
 
+/** Provider prefix hints: when model ID starts with "cf/", "deepseek/", etc., the prefix
+ *  overrides the provider from the registry. This lets users force a specific provider. */
+const PROVIDER_PREFIX_MAP: Record<string, string> = {
+  'cf': 'cf-aigw',
+  'deepseek': 'deepseek',
+  'openrouter': 'openrouter',
+  'ollama': 'ollama',
+};
+
+function stripProviderPrefix(modelId: string): string {
+  const slash = modelId.indexOf('/');
+  if (slash > 0 && slash < 12 && PROVIDER_PREFIX_MAP[modelId.slice(0, slash)]) {
+    return modelId.slice(slash + 1);
+  }
+  return modelId;
+}
+
 /** Resolve provider for a model ID, with passthrough fallback for OpenRouter models. */
 export function resolveProviderForModel(modelId: string): string | undefined {
+  // 1. Exact registry match
   const fromRegistry = getModelProvider(modelId);
   if (fromRegistry) return fromRegistry;
 
-  // Passthrough: any model not in registry → OpenRouter (universal proxy)
+  // 2. Provider prefix hint (e.g. "cf/deepseek-chat" → cf-aigw provider)
+  const slash = modelId.indexOf('/');
+  if (slash > 0 && slash < 12) {
+    const prefix = modelId.slice(0, slash);
+    const mapped = PROVIDER_PREFIX_MAP[prefix];
+    if (mapped) {
+      // Re-check registry for the unprefixed model — if found, honour the prefix override
+      const unprefixed = modelId.slice(slash + 1);
+      if (getModel(unprefixed)) return mapped;
+      // If the unprefixed model isn't registered either, still route by prefix
+      return mapped;
+    }
+  }
+
+  // 3. Passthrough: any model not in registry → OpenRouter (universal proxy)
   return 'openrouter';
 }
 
@@ -131,7 +163,8 @@ async function resolveAndCall(body: ChatRequestBody) {
     return { error: { message: `Provider not available: ${providerName}`, code: 502 }, status: 502 };
   }
 
-  const modelSpec = getModel(modelId);
+  // Resolve model spec: strip provider prefix for lookup (e.g. "cf/deepseek-chat" → "deepseek-chat")
+  const modelSpec = getModel(modelId) ?? getModel(stripProviderPrefix(modelId));
   const upstreamId = modelSpec?.upstream_model_id ?? modelId;
 
   const req: ChatRequest = {
@@ -307,9 +340,13 @@ chatRoutes.post('/chat/completions', async (c) => {
       return c.json({ error: { message: `Provider not available: ${providerName}`, code: 502 } }, 502);
     }
 
+    // Resolve upstream model ID for prefixed models (e.g. "cf/deepseek-chat" → "deepseek/deepseek-chat")
+    const streamSpec = getModel(body.model) ?? getModel(stripProviderPrefix(body.model));
+    const streamUpstreamId = streamSpec?.upstream_model_id ?? body.model;
+
     const startTime = Date.now();
     const upstream = await provider.chatStream({
-      model: body.model,
+      model: streamUpstreamId,
       messages: body.messages,
       temperature: body.temperature,
       max_tokens: body.max_tokens,
