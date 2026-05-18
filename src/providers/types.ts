@@ -45,6 +45,25 @@ export interface ChatResult {
   retryable?: boolean;
 }
 
+export interface EmbedRequest {
+  model: string;
+  input: string | string[];
+  encoding_format?: 'float' | 'base64';
+  dimensions?: number;
+}
+
+export interface EmbedResult {
+  success: boolean;
+  data?: {
+    object: 'list';
+    data: { object: 'embedding'; index: number; embedding: number[] }[];
+    model: string;
+    usage: { prompt_tokens: number; total_tokens: number };
+  };
+  error?: string;
+  latency_ms: number;
+}
+
 export interface ModelInfo {
   id: string;
   name?: string;
@@ -86,5 +105,6 @@ export interface Provider {
   readonly name: string;
   chat(req: ChatRequest): Promise<ChatResult>;
   chatStream(req: ChatRequest): Promise<Response>;
+  embed?(req: EmbedRequest): Promise<EmbedResult>;
   listModels(): Promise<ModelInfo[]>;
 }

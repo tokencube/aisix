@@ -67,6 +67,29 @@ function makeChatCompletion(
   };
 }
 
+/** Extract token usage from an SSE stream's accumulated text.
+ *  OpenAI-compatible providers include `"usage":{"prompt_tokens":N,"completion_tokens":N}` in
+ *  the final chunk (before `data: [DONE]`). Returns null if usage can't be parsed. */
+export function extractStreamUsage(sseText: string): { prompt_tokens: number; completion_tokens: number; total_tokens: number } | null {
+  const lines = sseText.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]!;
+    if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+      try {
+        const json = JSON.parse(line.slice(6));
+        if (typeof json.usage?.completion_tokens === 'number') {
+          return {
+            prompt_tokens: json.usage.prompt_tokens ?? 0,
+            completion_tokens: json.usage.completion_tokens ?? 0,
+            total_tokens: json.usage.total_tokens ?? 0,
+          };
+        }
+      } catch { /* not JSON, skip */ }
+    }
+  }
+  return null;
+}
+
 export function isRetryableError(error?: string): boolean {
   if (!error) return false;
   if (/\b(429|502|503)\b/.test(error)) return true;
@@ -154,7 +177,13 @@ async function resolveAndCall(body: ChatRequestBody) {
         }
       }
     }
-    return { error: { message: result.error || `LLM call failed after ${attempts} attempts`, code: 502 }, status: 502 as const };
+    // Extract upstream HTTP status from error message (e.g. "OpenRouter 404: ...")
+    const statusMatch = result.error?.match(/(\d{3})/);
+    const upstreamStatus = statusMatch ? parseInt(statusMatch[1]!, 10) : 502;
+    // Map 4xx upstream errors to 400 (invalid request), 5xx keep as-is
+    const errStatus = upstreamStatus >= 400 && upstreamStatus < 500 ? 400 : (upstreamStatus >= 500 ? upstreamStatus : 502);
+    const errCode = mapErrorCode(result.error || '', errStatus);
+    return { error: { message: result.error || `LLM call failed after ${attempts} attempts`, code: errCode }, status: errStatus as 400 | 402 | 429 | 502 };
   }
 
   return {
@@ -260,7 +289,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     }
   }
 
-  // Streaming path — bill based on max_tokens estimate
+  // Streaming path — tee stream to bill actual tokens
   if (body.stream) {
     const providerName = resolveProviderForModel(body.model);
     if (!providerName) {
@@ -313,31 +342,61 @@ chatRoutes.post('/chat/completions', async (c) => {
       return c.json({ error: { message: errMsg, code: errCode } }, upstream.status >= 400 ? (upstream.status as 400 | 401 | 402 | 403 | 404 | 429 | 500 | 502 | 503) : 502);
     }
 
-    // Stream succeeded — estimate cost from max_tokens (conservative: charge full output)
-    const estTokens = body.max_tokens || 4096;
-    const streamCost = calcModelCost(body.model, 0, estTokens);
-
-    if (streamCost > 0 && authUser.auth_method !== 'router_token') {
-      const streamCostCents = Math.round(streamCost * 100);
-      await pgPool.query(
-        'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
-        [streamCostCents, callerAgentId],
-      ).catch(() => {});
+    // Tee the SSE stream: forward chunks immediately + collect to extract usage
+    const upstreamBody = upstream.body;
+    if (!upstreamBody) {
+      logger.error('chat stream returned null body');
+      return c.json({ error: { message: `${providerName} returned empty stream`, code: 502 } }, 502);
     }
 
-    await insertLlmLog({
-      agent_id: callerAgentId,
-      model: body.model,
-      provider: providerName,
-      prompt_tokens: 0,
-      completion_tokens: estTokens,
-      total_tokens: estTokens,
-      cost_usd: streamCost,
-      latency_ms: Date.now() - startTime,
-      status: 'success',
+    const reader = upstreamBody.getReader();
+    const decoder = new TextDecoder();
+    let streamText = '';
+
+    const teeStream = new ReadableStream({
+      async start(controller) {
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            streamText += decoder.decode(value, { stream: true });
+            controller.enqueue(value);
+          }
+
+          // Extract actual usage from SSE (falls back to max_tokens estimate)
+          const usage = extractStreamUsage(streamText);
+          const actualPrompt = usage?.prompt_tokens ?? 0;
+          const actualCompletion = usage?.completion_tokens ?? (body.max_tokens || 4096);
+          const streamCost = calcModelCost(body.model, actualPrompt, actualCompletion);
+
+          // Bill actual tokens (await — Node.js doesn't support waitUntil)
+          if (streamCost > 0 && authUser.auth_method !== 'router_token') {
+            const costCents = Math.round(streamCost * 100);
+            await pgPool.query(
+              'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+              [costCents, callerAgentId],
+            ).catch(() => {});
+          }
+          await insertLlmLog({
+            agent_id: callerAgentId,
+            model: body.model,
+            provider: providerName,
+            prompt_tokens: actualPrompt,
+            completion_tokens: actualCompletion,
+            total_tokens: actualPrompt + actualCompletion,
+            cost_usd: streamCost,
+            latency_ms: Date.now() - startTime,
+            status: 'success',
+          });
+
+          controller.close();
+        } catch (err) {
+          controller.error(err);
+        }
+      },
     });
 
-    return new Response(upstream.body, {
+    return new Response(teeStream, {
       status: upstream.status,
       headers: {
         'Content-Type': 'text/event-stream',
