@@ -6,7 +6,16 @@ interface OrChatResponse {
   object: string;
   created: number;
   model: string;
-  choices: { index: number; message: { role: string; content: string }; finish_reason: string }[];
+  choices: {
+    index: number;
+    message: {
+      role: string;
+      content: string | null;
+      reasoning_content?: string;
+      tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[];
+    };
+    finish_reason: string;
+  }[];
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }
 
@@ -42,6 +51,8 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
         stream: false,
+        ...(req.tools ? { tools: req.tools } : {}),
+        ...(req.tool_choice ? { tool_choice: req.tool_choice } : {}),
       }),
       signal: AbortSignal.timeout(120_000),
     });
@@ -54,17 +65,22 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
 
     const json = (await res.json()) as OrChatResponse;
     const choice = json.choices?.[0];
-    const content = choice?.message?.content;
-    if (!content) {
+    const msg = choice?.message;
+    const content = msg?.content ?? null;
+    const reasoning = msg?.reasoning_content;
+    const toolCalls = msg?.tool_calls;
+    if (!content && !toolCalls?.length) {
       return { success: false, error: 'Empty response from OpenRouter', latency_ms: latency };
     }
 
     return {
       success: true,
       data: {
-        content: choice.message.content,
+        content,
         model: json.model || req.model,
         usage: json.usage || { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+        ...(toolCalls ? { tool_calls: toolCalls } : {}),
+        ...(reasoning ? { reasoning_content: reasoning } : {}),
       },
       latency_ms: latency,
     };
@@ -96,6 +112,8 @@ async function chatStream(req: ChatRequest): Promise<Response> {
         temperature: req.temperature ?? 0.7,
         max_tokens: req.max_tokens ?? 4096,
         stream: true,
+        ...(req.tools ? { tools: req.tools } : {}),
+        ...(req.tool_choice ? { tool_choice: req.tool_choice } : {}),
       }),
       signal: AbortSignal.timeout(120_000),
     });

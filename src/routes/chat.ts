@@ -8,17 +8,19 @@ import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
 import { getAuth } from '../middleware/auth.js';
 import { withRetry } from '../lib/retry.js';
-import type { ChatRequest } from '../providers/types.js';
+import type { ChatMessage, ChatRequest, ChatTool } from '../providers/types.js';
 
 export const chatRoutes = new Hono();
 
 interface ChatRequestBody {
   model: string;
-  messages: { role: string; content: string }[];
+  messages: ChatMessage[];
   temperature?: number;
   max_tokens?: number;
   stream?: boolean;
   reasoning_effort?: string;
+  tools?: ChatTool[];
+  tool_choice?: ChatRequest['tool_choice'];
 }
 
 async function checkRateLimit(agentId: string): Promise<boolean> {
@@ -32,9 +34,20 @@ async function checkRateLimit(agentId: string): Promise<boolean> {
 }
 
 function makeChatCompletion(
-  result: { content: string; model: string; usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number }; provider?: string },
+  result: {
+    content: string | null;
+    model: string;
+    usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+    provider?: string;
+    tool_calls?: ChatMessage['tool_calls'];
+    reasoning_content?: string;
+  },
   userModel: string,
 ) {
+  const message: Record<string, unknown> = { role: 'assistant' };
+  if (result.content) message.content = result.content;
+  if (result.tool_calls) message.tool_calls = result.tool_calls;
+  if (result.reasoning_content) message.reasoning_content = result.reasoning_content;
   return {
     id: `chatcmpl-${Date.now()}`,
     object: 'chat.completion',
@@ -42,7 +55,7 @@ function makeChatCompletion(
     model: userModel,
     choices: [{
       index: 0,
-      message: { role: 'assistant' as const, content: result.content },
+      message,
       finish_reason: 'stop' as const,
     }],
     usage: {
@@ -108,6 +121,8 @@ async function resolveAndCall(body: ChatRequestBody) {
     temperature: body.temperature,
     max_tokens: body.max_tokens,
     reasoning_effort: body.reasoning_effort,
+    tools: body.tools,
+    tool_choice: body.tool_choice,
   };
 
   // Retry on transient errors (429/502/503 + network errors)
@@ -152,6 +167,8 @@ async function resolveAndCall(body: ChatRequestBody) {
     usage: result.data!.usage,
     latency_ms: result.latency_ms,
     provider: providerName,
+    tool_calls: result.data!.tool_calls,
+    reasoning_content: result.data!.reasoning_content,
   };
 }
 
@@ -209,6 +226,8 @@ chatRoutes.post('/chat/completions', async (c) => {
         temperature: body.temperature,
         max_tokens: body.max_tokens,
         reasoning_effort: body.reasoning_effort,
+        tools: body.tools,
+        tool_choice: body.tool_choice,
       });
     }
     const result = await provider.chat({
@@ -217,6 +236,8 @@ chatRoutes.post('/chat/completions', async (c) => {
       temperature: body.temperature,
       max_tokens: body.max_tokens,
       reasoning_effort: body.reasoning_effort,
+      tools: body.tools,
+      tool_choice: body.tool_choice,
     });
     if (!result.success) {
       const msg = result.error || 'LLM call failed';
@@ -261,6 +282,8 @@ chatRoutes.post('/chat/completions', async (c) => {
       temperature: body.temperature,
       max_tokens: body.max_tokens,
       reasoning_effort: body.reasoning_effort,
+      tools: body.tools,
+      tool_choice: body.tool_choice,
     });
 
     if (!upstream.ok && upstream.status !== 200) {

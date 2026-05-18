@@ -1,18 +1,44 @@
+export interface ChatMessage {
+  role: string;
+  content: string | null;
+  reasoning_content?: string;
+  tool_calls?: {
+    id: string;
+    type: 'function';
+    function: { name: string; arguments: string };
+  }[];
+  tool_call_id?: string;
+  name?: string;
+}
+
+export interface ChatTool {
+  type: 'function';
+  function: {
+    name: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+  };
+}
+
 export interface ChatRequest {
   model: string;
-  messages: { role: string; content: string }[];
+  messages: ChatMessage[];
   temperature?: number;
   max_tokens?: number;
   stream?: boolean;
   reasoning_effort?: string;
+  tools?: ChatTool[];
+  tool_choice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
 }
 
 export interface ChatResult {
   success: boolean;
   data?: {
-    content: string;
+    content: string | null;
     model: string;
     usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+    tool_calls?: ChatMessage['tool_calls'];
+    reasoning_content?: string;
   };
   error?: string;
   latency_ms: number;
