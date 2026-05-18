@@ -91,12 +91,8 @@ export function resolveProviderForModel(modelId: string): string | undefined {
   const fromRegistry = getModelProvider(modelId);
   if (fromRegistry) return fromRegistry;
 
-  // Passthrough: {org}/{model} patterns → OpenRouter (covers 1000+ models LiteLLM doesn't track)
-  if (modelId.includes('/') && !modelId.startsWith('openrouter/')) {
-    return 'openrouter';
-  }
-
-  return undefined;
+  // Passthrough: any model not in registry → OpenRouter (universal proxy)
+  return 'openrouter';
 }
 
 async function resolveAndCall(body: ChatRequestBody) {
