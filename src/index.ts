@@ -23,6 +23,7 @@ import { anthropicRoutes } from './routes/anthropic.js';
 import { embeddingRoutes } from './routes/embeddings.js';
 import { billingRoutes } from './routes/billing.js';
 import { usageRoutes } from './routes/usage.js';
+import { creditsRoutes } from './routes/credits.js';
 import { sha256hex } from './lib/sha256.js';
 
 const app = new Hono();
@@ -77,6 +78,7 @@ protectedRoutes.route('/', anthropicRoutes);
 protectedRoutes.route('/', embeddingRoutes);
 protectedRoutes.route('/billing', billingRoutes);
 protectedRoutes.route('/', usageRoutes);
+	protectedRoutes.route('/', creditsRoutes);
 app.route('/v1', protectedRoutes);
 
 // ── Start ───────────────────────────────────────────────────

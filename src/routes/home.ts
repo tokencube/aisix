@@ -334,6 +334,7 @@ document.addEventListener('DOMContentLoaded', function() {
 `;
 }
 
+
 function renderHomePage(lang: Lang, modelCount: number, providerCount: number): string {
   const heroCtaGetApi = lang === 'zh' ? '获得 API' : 'Get API';
   const heroCtaModels = lang === 'zh' ? '浏览模型' : 'Explore Models';
