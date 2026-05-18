@@ -70,7 +70,7 @@ export function normalizeMessages(messages: AnthropicRequest['messages']): { rol
 }
 
 export function makeAnthropicResponse(internalResult: {
-  content: string;
+  content: string | null;
   model: string;
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 }, originalModel: string) {
@@ -78,7 +78,7 @@ export function makeAnthropicResponse(internalResult: {
     id: `msg_${Date.now()}`,
     type: 'message',
     role: 'assistant',
-    content: [{ type: 'text', text: internalResult.content }],
+    content: [{ type: 'text', text: internalResult.content || '' }],
     model: originalModel,
     stop_reason: 'end_turn',
     stop_sequence: null,
