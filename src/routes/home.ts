@@ -585,7 +585,7 @@ homeRoutes.get('/', (c) => {
   const modelCount = Object.keys(models).length;
   const providers = new Set<string>();
   for (const m of Object.values(models)) {
-    const p = (m as any).owned_by || (m as any).provider || '';
+    const p = (m as any).litellm_provider || (m as any).provider || '';
     if (p) providers.add(p);
   }
   return c.html(renderHomePage(lang, modelCount, providers.size));
