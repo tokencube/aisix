@@ -200,15 +200,78 @@ async function main() {
     console.log(`Custom overlay: ${Object.keys(custom).length} models`);
   }
 
-  // Merge custom overlay (deep merge: custom keys override LiteLLM)
+  // Merge custom overlay: for each custom model, inherit pricing/tokens from upstream if available
   for (const [id, overrides] of Object.entries(custom)) {
-    if (merged[id]) {
+    const upstreamId = overrides.upstream_model_id;
+    // Resolve upstream from both LiteLLM merged data AND custom overlay (some
+    // models like deepseek-v4-pro aren't in LiteLLM but have custom entries)
+    const upstream = upstreamId
+      ? (merged[upstreamId] || (custom[upstreamId] as ModelSpec | undefined))
+      : undefined;
+
+    if (merged[id] && upstream) {
+      // Model exists in LiteLLM AND has an upstream — inherit missing pricing/tokens from upstream
+      const base = merged[id]!;
+      merged[id] = {
+        ...base,
+        // Inherit from upstream when existing data has zero/default values
+        input_cost_per_token: base.input_cost_per_token || upstream.input_cost_per_token,
+        output_cost_per_token: base.output_cost_per_token || upstream.output_cost_per_token,
+        max_tokens: base.max_tokens > 4096 ? base.max_tokens : upstream.max_tokens,
+        max_input_tokens: base.max_input_tokens > 4096 ? base.max_input_tokens : upstream.max_input_tokens,
+        max_output_tokens: base.max_output_tokens > 4096 ? base.max_output_tokens : upstream.max_output_tokens,
+        cache_read_input_token_cost: base.cache_read_input_token_cost ?? upstream.cache_read_input_token_cost,
+        cache_creation_input_token_cost: base.cache_creation_input_token_cost ?? upstream.cache_creation_input_token_cost,
+        tokenizer: base.tokenizer || upstream.tokenizer,
+        ...overrides,
+      };
+    } else if (merged[id]) {
       merged[id] = { ...merged[id], ...overrides };
+    } else if (upstream) {
+      // Custom model not in LiteLLM — inherit full spec from upstream
+      const org = id.split('/')[0] || upstream.litellm_provider || '';
+      const liteProvider = org || '';
+      const inferredProvider = overrides.provider || PROVIDER_MAP[org] || PROVIDER_MAP[upstream.litellm_provider || ''] || 'openrouter';
+
+      const inheritedMaxInput = upstream.max_input_tokens || upstream.max_tokens || 4096;
+      const inheritedMaxOutput = upstream.max_output_tokens || upstream.max_tokens || 4096;
+      merged[id] = {
+        name: id,
+        litellm_provider: upstream.litellm_provider || liteProvider,
+        provider: inferredProvider,
+        display_name: upstream.display_name || makeDisplayName(id, liteProvider),
+        description: upstream.description || `${liteProvider} model`,
+        mode: 'chat',
+        created: Math.floor(Date.now() / 1000),
+        max_tokens: upstream.max_tokens || inheritedMaxInput,
+        max_input_tokens: inheritedMaxInput,
+        max_output_tokens: inheritedMaxOutput,
+        input_cost_per_token: upstream.input_cost_per_token ?? 0,
+        output_cost_per_token: upstream.output_cost_per_token ?? 0,
+        cache_read_input_token_cost: upstream.cache_read_input_token_cost,
+        cache_creation_input_token_cost: upstream.cache_creation_input_token_cost,
+        supports_reasoning: upstream.supports_reasoning ?? false,
+        supports_streaming: upstream.supports_streaming ?? true,
+        supports_tools: upstream.supports_tools ?? false,
+        supports_json_mode: upstream.supports_json_mode ?? false,
+        supports_function_calling: upstream.supports_function_calling,
+        supports_vision: upstream.supports_vision,
+        supports_prompt_caching: upstream.supports_prompt_caching,
+        supports_web_search: upstream.supports_web_search,
+        supports_computer_use: upstream.supports_computer_use,
+        supports_native_streaming: upstream.supports_native_streaming,
+        supports_parallel_function_calling: upstream.supports_parallel_function_calling,
+        input_modalities: upstream.input_modalities || ['text'],
+        output_modalities: upstream.output_modalities || ['text'],
+        tokenizer: upstream.tokenizer,
+        ...overrides,
+      };
     } else {
-      // Custom model not in LiteLLM — infer provider from model ID
+      // Custom model with no upstream at all — use safe defaults
       const org = id.split('/')[0] || '';
       const liteProvider = org;
-      const inferredProvider = PROVIDER_MAP[org] || 'openrouter';
+      const inferredProvider = overrides.provider || PROVIDER_MAP[org] || 'openrouter';
+
       merged[id] = {
         name: id,
         litellm_provider: liteProvider,
