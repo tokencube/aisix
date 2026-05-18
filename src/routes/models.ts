@@ -59,6 +59,30 @@ interface ModelEntry {
   description?: string;
 }
 
+function normalizeCapabilities(raw: unknown): ModelEntry['capabilities'] {
+  if (!raw || typeof raw !== 'object') return {};
+  // Already object format — return as-is (filtering to known keys)
+  if (!Array.isArray(raw)) {
+    const caps = raw as Record<string, unknown>;
+    return {
+      supports_reasoning: !!caps.supports_reasoning,
+      supports_streaming: caps.supports_streaming !== false,
+      supports_function_calling: !!(caps.supports_function_calling || caps.supports_tools),
+      supports_json_mode: !!caps.supports_json_mode,
+      supports_vision: !!caps.supports_vision,
+    };
+  }
+  // Array format: ["reasoning", "tools", "json_mode", "streaming"]
+  const set = new Set((raw as string[]).map(s => s.toLowerCase()));
+  return {
+    supports_reasoning: set.has('reasoning'),
+    supports_streaming: set.has('streaming'),
+    supports_function_calling: set.has('tools') || set.has('function_calling'),
+    supports_json_mode: set.has('json_mode') || set.has('json'),
+    supports_vision: set.has('vision'),
+  };
+}
+
 const PROVIDER_DISPLAY: Record<string, string> = {
   'cf-aigw': 'CF AI Gateway',
   openai: 'OpenAI',
@@ -220,7 +244,7 @@ modelRoutes.get('/models', async (c) => {
               output_modalities: lm.architecture.output_modalities || ['text'],
               tokenizer: lm.architecture.tokenizer,
             } : { modality: 'text->text', input_modalities: ['text'], output_modalities: ['text'] },
-            capabilities: lm.capabilities || {},
+            capabilities: normalizeCapabilities(lm.capabilities),
             pricing: lm.pricing ? {
               prompt: lm.pricing.prompt || '0',
               completion: lm.pricing.completion || '0',
@@ -381,7 +405,7 @@ modelRoutes.get('/models/*', async (c) => {
               output_modalities: lm.architecture.output_modalities || ['text'],
               tokenizer: lm.architecture.tokenizer,
             } : { modality: 'text->text', input_modalities: ['text'], output_modalities: ['text'] },
-            capabilities: lm.capabilities || {},
+            capabilities: normalizeCapabilities(lm.capabilities),
             pricing: lm.pricing ? {
               prompt: lm.pricing.prompt || '0',
               completion: lm.pricing.completion || '0',
