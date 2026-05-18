@@ -7,6 +7,13 @@ export interface AuthUser {
   agent_id: string;
   email: string;
   auth_method: 'router_token' | 'api_key' | 'session';
+  scopes: string[];
+}
+
+/** Check whether authUser has one of the required scopes. Wildcard "*" grants everything. */
+export function hasScope(authUser: AuthUser, ...required: string[]): boolean {
+  if (authUser.scopes.includes('*')) return true;
+  return required.some(s => authUser.scopes.includes(s));
 }
 
 export async function authMiddleware(c: Context, next: Next): Promise<Response | void> {
@@ -19,7 +26,8 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
       agent_id: agentId,
       email: '',
       auth_method: 'router_token',
-    } as AuthUser);
+      scopes: ['*'],
+    } satisfies AuthUser);
     return next();
   }
 
@@ -31,8 +39,8 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
     // Try API key lookup first
     const keyHash = sha256hex(apiKeyRaw);
     try {
-      const { rows } = await pgPool.query<{ agent_id: string; revoked_at: string | null }>(
-        'SELECT agent_id, revoked_at FROM api_keys WHERE key_hash = $1',
+      const { rows } = await pgPool.query<{ agent_id: string; revoked_at: string | null; scopes: string[] }>(
+        'SELECT agent_id, revoked_at, scopes FROM api_keys WHERE key_hash = $1',
         [keyHash],
       );
       if (rows.length > 0) {
@@ -60,7 +68,8 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
             agent_id: row.agent_id,
             email: '',
             auth_method: 'api_key',
-          } as AuthUser);
+            scopes: row.scopes,
+          } satisfies AuthUser);
           return next();
         }
       }
@@ -88,7 +97,8 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
               agent_id: agentId,
               email: rows[0]?.email || '',
               auth_method: 'session',
-            } as AuthUser);
+              scopes: ['*'],
+            } satisfies AuthUser);
             return next();
           } catch (e) { console.error('[auth] Session token activation check error:', e) }
         }
@@ -122,7 +132,8 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
               agent_id: agentId,
               email: rows[0]?.email || '',
               auth_method: 'session',
-            } as AuthUser);
+              scopes: ['*'],
+            } satisfies AuthUser);
             return next();
           } catch (e) { console.error('[auth] Cookie session activation check error:', e) }
         }

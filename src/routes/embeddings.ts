@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getAuth } from '../middleware/auth.js';
 import { getProvider } from '../providers/registry.js';
-import { calcModelCost } from '../lib/model-registry.js';
+import { getModelProvider, calcModelCost } from '../lib/model-registry.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
@@ -49,16 +49,20 @@ embeddingRoutes.post('/embeddings', async (c) => {
     return c.json({ error: { message: 'model and input are required', code: 400 } }, 400);
   }
 
-  // Resolve provider from model registry; fall back to ollama for embedding models
-  const { getModelProvider } = await import('../lib/model-registry.js');
-  const providerName = getModelProvider(body.model) || 'ollama';
+  // Resolve provider: model registry → cf-aigw (supports embeddings via CF AI Gateway) → ollama
+  const modelProvider = getModelProvider(body.model);
+  let providerName = modelProvider || 'cf-aigw';
   let provider = getProvider(providerName);
-  if (!provider || !provider.embed) {
-    // Fall back to ollama if the resolved provider doesn't support embeddings
+  if (!provider?.embed) {
+    providerName = 'cf-aigw';
+    provider = getProvider('cf-aigw');
+  }
+  if (!provider?.embed) {
+    providerName = 'ollama';
     provider = getProvider('ollama');
   }
-  if (!provider || !provider.embed) {
-    return c.json({ error: { message: 'Embedding provider not available', code: 502 } }, 502);
+  if (!provider?.embed) {
+    return c.json({ error: { message: 'No embedding provider available', code: 502 } }, 502);
   }
 
   const startTime = Date.now();
