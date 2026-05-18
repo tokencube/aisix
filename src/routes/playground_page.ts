@@ -186,9 +186,18 @@ function onModelsLoaded() {
   }
 }
 
+function clearError() {
+  var el = document.getElementById('chat-response');
+  el.style.display = 'none';
+  el.className = 'response-box';
+}
+
 document.addEventListener('DOMContentLoaded', function() {
   initCombobox();
   loadModels();
+  document.getElementById('api-key').addEventListener('input', clearError);
+  document.getElementById('chat-msg').addEventListener('input', clearError);
+  document.getElementById('model-search').addEventListener('input', clearError);
 });
 `;
 }
