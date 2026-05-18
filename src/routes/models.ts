@@ -63,7 +63,7 @@ modelRoutes.get('/models', async (c) => {
 
   if (config.mode === 'passthrough') {
     const provider = getProvider('cf-aigw');
-    if (provider) {
+    if (provider?.listModels) {
       const upstream = await provider.listModels();
       if (upstream.length > 0) {
         const data = search ? filterBySearch(upstream as ModelEntry[], search) : upstream;
@@ -140,7 +140,7 @@ modelRoutes.get('/models', async (c) => {
     ['deepseek', getProvider('deepseek')],
     ['openrouter', getProvider('openrouter')],
   ] as const) {
-    if (!provider) continue;
+    if (!provider?.listModels) continue;
     try {
       const live = await provider.listModels();
       for (const lm of live) {
@@ -272,8 +272,9 @@ modelRoutes.get('/models/*', async (c) => {
   ].filter(Boolean);
 
   for (const provider of providers) {
+    if (!provider?.listModels) continue;
     try {
-      const live = await provider!.listModels();
+      const live = await provider.listModels();
       for (const lm of live) {
         // Cache all live models we discover
         if (!liveModelCache.has(lm.id)) {

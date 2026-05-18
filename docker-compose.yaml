@@ -23,6 +23,9 @@ services:
       CF_AIGW_BASE: ${CF_AIGW_BASE}
       CF_AIG_MASTER_KEY: ${CF_AIG_MASTER_KEY}
 
+      # Ollama (local embedding)
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+
       # Direct provider API keys (optional)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
@@ -46,6 +49,8 @@ services:
       redis:
         condition: service_started
     restart: unless-stopped
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     healthcheck:
       test: ['CMD', 'node', '-e', "fetch('http://localhost:8787/health').then(r=>r.ok?process.exit(0):process.exit(1))"]
       interval: 30s

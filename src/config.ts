@@ -39,6 +39,10 @@ export const config = {
 
   domain: process.env.ROUTER_DOMAIN || 'router.zmail.bot',
 
+  ollama: {
+    baseUrl: process.env.OLLAMA_BASE_URL || 'http://localhost:11434',
+  },
+
   stripe: {
     secretKey: process.env.STRIPE_SECRET_KEY || '',
     webhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',

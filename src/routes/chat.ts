@@ -144,9 +144,14 @@ async function resolveAndCall(body: ChatRequestBody) {
     tool_choice: body.tool_choice,
   };
 
+  if (!provider.chat) {
+    return { error: { message: `Chat not supported by provider: ${providerName}`, code: 502 }, status: 502 as const };
+  }
+
   // Retry on transient errors (429/502/503 + network errors)
+  const doChat = provider.chat;
   const { result, attempts } = await withRetry(
-    () => provider.chat(req),
+    () => doChat(req),
     (r) => !r.success && isRetryableError(r.error),
     { attempts: 3, initialDelayMs: 1000, backoff: 'exponential' },
   );
@@ -161,7 +166,8 @@ async function resolveAndCall(body: ChatRequestBody) {
         const fbProvider = getProvider(fbProviderName);
         if (fbProvider) {
           const fbSpec = getModel(fallbackId);
-          const fbResult = await fbProvider.chat({
+          if (fbProvider.chat) {
+            const fbResult = await fbProvider.chat({
             ...req,
             model: fbSpec?.upstream_model_id ?? fallbackId,
           });
@@ -173,6 +179,7 @@ async function resolveAndCall(body: ChatRequestBody) {
               latency_ms: fbResult.latency_ms,
               provider: fbProviderName,
             };
+          }
           }
         }
       }
@@ -241,7 +248,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   // ── Passthrough mode: proxy directly ──
   if (config.mode === 'passthrough') {
     const provider = getProvider('cf-aigw');
-    if (!provider) {
+    if (!provider || !provider.chat || !provider.chatStream) {
       return c.json({ error: { message: 'CF AI Gateway provider not available', code: 502 } }, 502);
     }
     if (body.stream) {
@@ -296,7 +303,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       return c.json({ error: { message: `Unknown model: ${body.model}`, code: 400 } }, 400);
     }
     const provider = getProvider(providerName);
-    if (!provider) {
+    if (!provider || !provider.chatStream) {
       return c.json({ error: { message: `Provider not available: ${providerName}`, code: 502 } }, 502);
     }
 

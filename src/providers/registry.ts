@@ -1,6 +1,7 @@
 import type { Provider } from './types.js';
 import { cfAigwProvider } from './cf-aigw.js';
 import { deepseekProvider } from './deepseek.js';
+import { ollamaProvider } from './ollama.js';
 import { openrouterProvider } from './openrouter.js';
 import { logger } from '../lib/logger.js';
 
@@ -22,4 +23,5 @@ export function listProviders(): string[] {
 // Register built-in providers on import
 registerProvider(cfAigwProvider);
 registerProvider(deepseekProvider);
+registerProvider(ollamaProvider);
 registerProvider(openrouterProvider);

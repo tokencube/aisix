@@ -308,6 +308,20 @@
     "output_cost_per_token": 3.7e-07,
     "max_input_tokens": 262144
   },
+  "qwen3-embedding:0.6b": {
+    "provider": "ollama",
+    "mode": "embedding",
+    "max_tokens": 32768,
+    "max_input_tokens": 32768,
+    "max_output_tokens": 0,
+    "input_cost_per_token": 0,
+    "output_cost_per_token": 0,
+    "supports_reasoning": false,
+    "supports_streaming": false,
+    "supports_tools": false,
+    "supports_json_mode": false,
+    "description": "Qwen3 Embedding 0.6B — local Ollama embedding model on zero-hk"
+  },
   "qwen/qwen3.6-plus": {
     "input_cost_per_token": 3.25e-07,
     "output_cost_per_token": 1.95e-06,

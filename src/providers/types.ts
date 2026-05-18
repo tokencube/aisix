@@ -103,8 +103,8 @@ export interface ModelInfo {
 
 export interface Provider {
   readonly name: string;
-  chat(req: ChatRequest): Promise<ChatResult>;
-  chatStream(req: ChatRequest): Promise<Response>;
+  chat?(req: ChatRequest): Promise<ChatResult>;
+  chatStream?(req: ChatRequest): Promise<Response>;
   embed?(req: EmbedRequest): Promise<EmbedResult>;
-  listModels(): Promise<ModelInfo[]>;
+  listModels?(): Promise<ModelInfo[]>;
 }

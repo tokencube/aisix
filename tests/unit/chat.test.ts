@@ -44,7 +44,7 @@ vi.mock('../../src/routes/logs.js', () => ({
 }));
 
 import { Hono } from 'hono';
-import { chatRoutes, mapErrorCode, isRetryableError } from '../../src/routes/chat.js';
+import { chatRoutes, mapErrorCode, isRetryableError, extractStreamUsage } from '../../src/routes/chat.js';
 import { pgPool } from '../../src/db/pool.js';
 import { getAuth } from '../../src/middleware/auth.js';
 import { getProvider } from '../../src/providers/registry.js';
@@ -300,16 +300,17 @@ describe('POST /chat/completions — router mode non-streaming', () => {
     expect(res.headers.get('X-Provider')).toBe('test-provider');
   });
 
-  test('returns error from resolveAndCall when model unknown', async () => {
+  test('returns 502 when provider not available for passthrough model', async () => {
     mockGetAuth.mockReturnValue(authSession);
     mockGetRedis.mockReturnValue(null);
     mockIsModelDisabled.mockReturnValue(false);
     mockIsProviderDisabled.mockReturnValue(false);
-    mockGetModelProvider.mockReturnValue(undefined); // unknown model
+    mockGetModelProvider.mockReturnValue(undefined); // unknown model → passthrough to openrouter
+    mockGetProvider.mockReturnValue(undefined); // but openrouter provider unavailable
     mockPgQuery.mockResolvedValueOnce({ rows: [{ balance_cents: 500 }] });
     const app = createTestApp();
     const res = await postJson(app, '/chat/completions', { model: 'unknown', messages: [{ role: 'user', content: 'hi' }] });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(502);
   });
 
   test('returns error when provider not available', async () => {
@@ -431,16 +432,17 @@ describe('POST /chat/completions — router mode streaming', () => {
     expect(body.error.code).toBe('server_error');
   });
 
-  test('streaming unknown model returns 400', async () => {
+  test('streaming passthrough model returns 502 when provider unavailable', async () => {
     mockGetAuth.mockReturnValue(authSession);
     mockGetRedis.mockReturnValue(null);
     mockIsModelDisabled.mockReturnValue(false);
     mockIsProviderDisabled.mockReturnValue(false);
     mockGetModelProvider.mockReturnValue(undefined);
+    mockGetProvider.mockReturnValue(undefined); // openrouter provider not available
     mockPgQuery.mockResolvedValue({ rows: [{ balance_cents: 500 }] });
     const app = createTestApp();
     const res = await postJson(app, '/chat/completions', { model: 'unknown', messages: [{ role: 'user', content: 'hi' }], stream: true });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(502);
   });
 
   test('streaming provider unavailable returns 502', async () => {
@@ -546,5 +548,54 @@ describe('isRetryableError', () => {
 
   test('returns false for unknown error', () => {
     expect(isRetryableError('model not found')).toBe(false);
+  });
+});
+
+describe('extractStreamUsage', () => {
+  test('extracts usage from final SSE chunk', () => {
+    const sse = [
+      'data: {"id":"1","choices":[{"delta":{"content":"Hi"}}]}',
+      'data: {"id":"2","choices":[{"finish_reason":"stop","delta":{}}],"usage":{"prompt_tokens":10,"completion_tokens":50,"total_tokens":60}}',
+      'data: [DONE]',
+    ].join('\n');
+    const usage = extractStreamUsage(sse);
+    expect(usage).toEqual({ prompt_tokens: 10, completion_tokens: 50, total_tokens: 60 });
+  });
+
+  test('returns null for empty string', () => {
+    expect(extractStreamUsage('')).toBeNull();
+  });
+
+  test('returns null for SSE without usage', () => {
+    const sse = [
+      'data: {"id":"1","choices":[{"delta":{"content":"Hi"}}]}',
+      'data: [DONE]',
+    ].join('\n');
+    expect(extractStreamUsage(sse)).toBeNull();
+  });
+
+  test('returns null for only [DONE]', () => {
+    expect(extractStreamUsage('data: [DONE]\n')).toBeNull();
+  });
+
+  test('extracts usage from last chunk with usage field', () => {
+    const sse = [
+      'data: {"id":"1","choices":[{"delta":{"content":"A"}}],"usage":{"prompt_tokens":5,"completion_tokens":1,"total_tokens":6}}',
+      'data: {"id":"2","choices":[{"delta":{"content":"B"}}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}',
+      'data: [DONE]',
+    ].join('\n');
+    const usage = extractStreamUsage(sse);
+    expect(usage).toEqual({ prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 });
+  });
+
+  test('returns null for malformed JSON data lines', () => {
+    const sse = 'data: {broken json\n\ndata: [DONE]\n';
+    expect(extractStreamUsage(sse)).toBeNull();
+  });
+
+  test('falls back to partial usage fields with 0 defaults', () => {
+    const sse = 'data: {"id":"1","usage":{"completion_tokens":42}}\n\ndata: [DONE]\n';
+    const usage = extractStreamUsage(sse);
+    expect(usage).toEqual({ prompt_tokens: 0, completion_tokens: 42, total_tokens: 0 });
   });
 });

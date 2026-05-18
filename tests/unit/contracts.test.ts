@@ -620,7 +620,7 @@ describe('Contract: Error states across endpoints', () => {
     expect((await r2.json()).error.code).toBe(403);
   });
 
-  test('chat: 400 for invalid model, error contract shape', async () => {
+  test('chat: passthrough model routes to openrouter successfully', async () => {
     const app = createFullApp();
 
     // Register + activate
@@ -638,16 +638,15 @@ describe('Contract: Error states across endpoints', () => {
       const body = await r.json();
       const token = body.data.token;
 
-      // Invalid model
+      // Any model not in registry → passthrough to openrouter
       const r2 = await postJson(app, '/v1/chat/completions', {
         model: 'nonexistent-model',
         messages: [{ role: 'user', content: 'hi' }],
       }, { Authorization: `Bearer ${token}` });
-      expect(r2.status).toBe(400);
-      const err = await r2.json();
-      expect(err.error).toBeDefined();
-      expect(err.error.message).toContain('Unknown model');
-      expect(err.error.code).toBe('invalid_request_error');
+      expect(r2.status).toBe(200);
+      const res = await r2.json();
+      expect(res.model).toBe('nonexistent-model');
+      expect(res.choices).toBeDefined();
       break;
     }
   });

@@ -165,6 +165,9 @@ anthropicRoutes.post('/messages', async (c) => {
 
   // Streaming path
   if (body.stream) {
+    if (!provider.chatStream) {
+      return c.json({ error: { type: 'server_error', message: 'Streaming not supported by provider' } }, 502);
+    }
     const upstream = await provider.chatStream({
       model: upstreamModelId,
       messages,
@@ -268,6 +271,9 @@ anthropicRoutes.post('/messages', async (c) => {
   }
 
   // Non-streaming path
+  if (!provider.chat) {
+    return c.json({ error: { type: 'server_error', message: 'Chat not supported by provider' } }, 502);
+  }
   const result = await provider.chat({
     model: upstreamModelId,
     messages,

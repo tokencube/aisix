@@ -20,6 +20,7 @@ import { logRoutes } from './routes/logs.js';
 import { rankingRoutes } from './routes/rankings.js';
 import { adminRoutes } from './routes/admin.js';
 import { anthropicRoutes } from './routes/anthropic.js';
+import { embeddingRoutes } from './routes/embeddings.js';
 import { billingRoutes } from './routes/billing.js';
 import { sha256hex } from './lib/sha256.js';
 
@@ -72,6 +73,7 @@ protectedRoutes.route('/', logRoutes);
 protectedRoutes.route('/', rankingRoutes);
 protectedRoutes.route('/', adminRoutes);
 protectedRoutes.route('/', anthropicRoutes);
+protectedRoutes.route('/', embeddingRoutes);
 protectedRoutes.route('/billing', billingRoutes);
 app.route('/v1', protectedRoutes);
 

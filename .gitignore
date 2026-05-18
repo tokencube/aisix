@@ -6,3 +6,5 @@ dist/
 infra/cloudflared-token.json
 infra/cloudflared-tunnel-token.txt
 cloudflared/credentials.json
+tests/coverage/
+src/scripts/models.json

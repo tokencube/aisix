@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { getModel } from '../lib/model-registry.js';
-import type { ChatRequest, ChatResult, ModelInfo, Provider } from './types.js';
+import type { ChatRequest, ChatResult, EmbedRequest, EmbedResult, ModelInfo, Provider } from './types.js';
 
 interface CfChatResponse {
   id: string;
@@ -114,6 +114,50 @@ async function chatStream(req: ChatRequest): Promise<Response> {
   }
 }
 
+async function embed(req: EmbedRequest): Promise<EmbedResult> {
+  const start = Date.now();
+  if (!base() || !token()) {
+    return { success: false, error: 'CF AI Gateway not configured', latency_ms: 0 };
+  }
+
+  try {
+    const body: Record<string, unknown> = {
+      model: upstreamModel(req.model),
+      input: req.input,
+    };
+    if (req.encoding_format) body.encoding_format = req.encoding_format;
+    if (req.dimensions) body.dimensions = req.dimensions;
+
+    const res = await fetch(`${base()}/embeddings`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    const latency = Date.now() - start;
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      return { success: false, error: `CF AIGW ${res.status}: ${text}`, latency_ms: latency };
+    }
+
+    type EmbedData = NonNullable<EmbedResult['data']>;
+    const json = (await res.json()) as EmbedData & { usage?: EmbedData['usage'] };
+    return {
+      success: true,
+      data: {
+        object: 'list',
+        data: json.data,
+        model: json.model || req.model,
+        usage: json.usage || { prompt_tokens: 0, total_tokens: 0 },
+      },
+      latency_ms: latency,
+    };
+  } catch (err) {
+    return { success: false, error: String(err), latency_ms: Date.now() - start };
+  }
+}
+
 async function listModels(): Promise<ModelInfo[]> {
   if (!base() || !token()) return [];
   try {
@@ -133,6 +177,7 @@ export const cfAigwProvider: Provider = {
   name: 'cf-aigw',
   chat,
   chatStream,
+  embed,
   listModels,
 };
 
