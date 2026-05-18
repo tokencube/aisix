@@ -915,7 +915,7 @@ describe('Contract: Retry + Fallback', () => {
 
     expect(r.status).toBe(502);
     const body = await r.json();
-    expect(body.error.code).toBe('server_error');
+    expect(body.error.code).toBe(502);
 
     vi.useRealTimers();
   }, 15000);

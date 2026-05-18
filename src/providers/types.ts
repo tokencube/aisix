@@ -41,6 +41,7 @@ export interface ChatResult {
     reasoning_content?: string;
   };
   error?: string;
+  status?: number;
   latency_ms: number;
   retryable?: boolean;
 }
@@ -61,6 +62,7 @@ export interface EmbedResult {
     usage: { prompt_tokens: number; total_tokens: number };
   };
   error?: string;
+  status?: number;
   latency_ms: number;
   retryable?: boolean;
 }

@@ -29,7 +29,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
   const start = Date.now();
   const key = apiKey();
   if (!key) {
-    return { success: false, error: 'DeepSeek API key not configured', latency_ms: 0 };
+    return { success: false, error: 'DeepSeek API key not configured', status: 500, latency_ms: 0 };
   }
 
   try {
@@ -52,7 +52,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     if (!res.ok) {
       const text = await res.text().catch(() => '');
       const retryable = res.status === 429 || res.status >= 500;
-      return { success: false, error: `DeepSeek ${res.status}: ${text}`, latency_ms: latency, retryable };
+      return { success: false, error: `DeepSeek ${res.status}: ${text}`, status: res.status, latency_ms: latency, retryable };
     }
 
     const json = (await res.json()) as DsChatResponse;
@@ -62,7 +62,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     const reasoning = msg?.reasoning_content;
     const toolCalls = msg?.tool_calls;
     if (!content && !toolCalls?.length) {
-      return { success: false, error: 'Empty response from DeepSeek', latency_ms: latency, retryable: true };
+      return { success: false, error: 'Empty response from DeepSeek', status: 502, latency_ms: latency, retryable: true };
     }
 
     return {
@@ -77,7 +77,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
       latency_ms: latency,
     };
   } catch (err) {
-    return { success: false, error: String(err), latency_ms: Date.now() - start, retryable: true };
+    return { success: false, error: String(err), status: 502, latency_ms: Date.now() - start, retryable: true };
   }
 }
 

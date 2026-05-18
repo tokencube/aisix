@@ -53,7 +53,7 @@ describe('GET /rankings', () => {
     expect(res.status).toBe(200);
 
     const body = await res.json();
-    expect(body.success).toBe(true);
+    expect(body.object).toBe('list');
     expect(body.data).toHaveLength(2);
     expect(body.data[0].model).toBe('deepseek-v4-pro');
   });
@@ -66,7 +66,7 @@ describe('GET /rankings', () => {
     expect(res.status).toBe(200);
 
     const body = await res.json();
-    expect(body.success).toBe(true);
+    expect(body.object).toBe('list');
     expect(body.data).toEqual([]);
   });
 

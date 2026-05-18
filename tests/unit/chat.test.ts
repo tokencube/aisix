@@ -45,7 +45,7 @@ vi.mock('../../src/routes/logs.js', () => ({
 }));
 
 import { Hono } from 'hono';
-import { chatRoutes, mapErrorCode, isRetryableError, extractStreamUsage } from '../../src/routes/chat.js';
+import { chatRoutes, isRetryableError, extractStreamUsage } from '../../src/routes/chat.js';
 import { pgPool } from '../../src/db/pool.js';
 import { getAuth } from '../../src/middleware/auth.js';
 import { getProvider } from '../../src/providers/registry.js';
@@ -220,7 +220,7 @@ describe('POST /chat/completions — passthrough mode', () => {
     const res = await postJson(app, '/chat/completions', { model: 'm', messages: [{ role: 'user', content: 'hi' }] });
     expect(res.status).toBe(502);
     const body = await res.json();
-    expect(body.error.code).toBe('server_error');
+    expect(body.error.code).toBe(502);
   });
 
   test('passthrough streaming returns raw response', async () => {
@@ -430,7 +430,7 @@ describe('POST /chat/completions — router mode streaming', () => {
     const res = await postJson(app, '/chat/completions', { model: 'm', messages: [{ role: 'user', content: 'hi' }], stream: true });
     expect(res.status).toBe(503);
     const body = await res.json();
-    expect(body.error.code).toBe('server_error');
+    expect(body.error.code).toBe(503);
   });
 
   test('streaming passthrough model returns 502 when provider unavailable', async () => {
@@ -457,56 +457,6 @@ describe('POST /chat/completions — router mode streaming', () => {
     const app = createTestApp();
     const res = await postJson(app, '/chat/completions', { model: 'm', messages: [{ role: 'user', content: 'hi' }], stream: true });
     expect(res.status).toBe(502);
-  });
-});
-
-describe('mapErrorCode', () => {
-  test('maps 429 status to rate_limit_exceeded', () => {
-    expect(mapErrorCode('', 429)).toBe('rate_limit_exceeded');
-  });
-
-  test('maps error message containing 429 to rate_limit_exceeded', () => {
-    expect(mapErrorCode('429 Too Many Requests', 500)).toBe('rate_limit_exceeded');
-  });
-
-  test('maps error message containing "rate limit" to rate_limit_exceeded', () => {
-    expect(mapErrorCode('rate limit exceeded', 500)).toBe('rate_limit_exceeded');
-  });
-
-  test('maps 502 status to server_error', () => {
-    expect(mapErrorCode('', 502)).toBe('server_error');
-  });
-
-  test('maps 503 status to server_error', () => {
-    expect(mapErrorCode('', 503)).toBe('server_error');
-  });
-
-  test('maps error message containing 503 to server_error', () => {
-    expect(mapErrorCode('503 Service Unavailable', 500)).toBe('server_error');
-  });
-
-  test('maps 400 status to invalid_request_error', () => {
-    expect(mapErrorCode('', 400)).toBe('invalid_request_error');
-  });
-
-  test('maps 401 status to authentication_error', () => {
-    expect(mapErrorCode('', 401)).toBe('authentication_error');
-  });
-
-  test('maps 402 status to insufficient_quota', () => {
-    expect(mapErrorCode('', 402)).toBe('insufficient_quota');
-  });
-
-  test('maps 403 status to permission_denied', () => {
-    expect(mapErrorCode('', 403)).toBe('permission_denied');
-  });
-
-  test('maps 404 status to not_found', () => {
-    expect(mapErrorCode('', 404)).toBe('not_found');
-  });
-
-  test('defaults to server_error for unknown status', () => {
-    expect(mapErrorCode('', 418)).toBe('server_error');
   });
 });
 

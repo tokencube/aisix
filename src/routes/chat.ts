@@ -117,18 +117,6 @@ export function isRetryableError(error?: string): boolean {
   return false;
 }
 
-/** Map provider error messages to OpenAI-standard error codes */
-export function mapErrorCode(error: string, status: number): string {
-  if (status === 429 || /429|rate.?limit/i.test(error)) return 'rate_limit_exceeded';
-  if (status === 502 || status === 503 || /502|503/i.test(error)) return 'server_error';
-  if (status === 400) return 'invalid_request_error';
-  if (status === 401) return 'authentication_error';
-  if (status === 402) return 'insufficient_quota';
-  if (status === 403) return 'permission_denied';
-  if (status === 404) return 'not_found';
-  return 'server_error';
-}
-
 /** Provider prefix hints: when model ID starts with "cf/", "deepseek/", etc., the prefix
  *  overrides the provider from the registry. This lets users force a specific provider. */
 const PROVIDER_PREFIX_MAP: Record<string, string> = {
@@ -248,13 +236,13 @@ async function resolveAndCall(body: ChatRequestBody) {
         }
       }
     }
-    // Extract upstream HTTP status from error message (e.g. "OpenRouter 404: ...")
-    const statusMatch = result.error?.match(/(\d{3})/);
-    const upstreamStatus = statusMatch ? parseInt(statusMatch[1]!, 10) : 502;
+    // Use provider-reported HTTP status, default to 502 if not provided
+    const upstreamStatus = result.status || 502;
     // Map 4xx upstream errors to 400 (invalid request), 5xx keep as-is
     const errStatus = upstreamStatus >= 400 && upstreamStatus < 500 ? 400 : (upstreamStatus >= 500 ? upstreamStatus : 502);
-    const errCode = mapErrorCode(result.error || '', errStatus);
-    return { error: { message: result.error || `LLM call failed after ${attempts} attempts`, code: errCode }, status: errStatus as 400 | 402 | 429 | 502 };
+    // Sanitize: don't leak raw provider JSON to users
+    const cleanMsg = (result.error || `LLM call failed after ${attempts} attempts`).replace(/\s*\{[\s\S]*$/, '');
+    return { error: { message: cleanMsg, code: errStatus }, status: errStatus as 400 | 402 | 429 | 502 };
   }
 
   return {
@@ -352,7 +340,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     if (!result.success) {
       const msg = result.error || 'LLM call failed';
       await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: msg });
-      return c.json({ error: { message: msg, code: mapErrorCode(msg, 502) } }, 502);
+      return c.json({ error: { message: msg, code: 502 } }, 502);
     }
     return c.json(makeChatCompletion({
       content: result.data!.content,
@@ -436,8 +424,9 @@ chatRoutes.post('/chat/completions', async (c) => {
         error_message: `${providerName} ${upstream.status}: ${text.slice(0, 500)}`,
       });
       const errMsg = `${providerName} ${upstream.status}: ${text}`;
-      const errCode = mapErrorCode(errMsg, upstream.status);
-      return c.json({ error: { message: errMsg, code: errCode } }, upstream.status >= 400 ? (upstream.status as 400 | 401 | 402 | 403 | 404 | 429 | 500 | 502 | 503) : 502);
+      const cleanMsg = errMsg.replace(/\s*\{[\s\S]*$/, '');
+      const httpCode = upstream.status >= 400 ? upstream.status as 400 | 401 | 402 | 403 | 404 | 429 | 500 | 502 | 503 : 502;
+      return c.json({ error: { message: cleanMsg, code: httpCode } }, httpCode);
     }
 
     // Tee the SSE stream: forward chunks immediately + collect to extract usage
@@ -529,7 +518,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       status: 'error',
       error_message: resolved.error?.message || 'Unknown error',
     });
-    return c.json({ error: { message: resolved.error?.message || 'Unknown error', code: mapErrorCode(resolved.error?.message || '', resolved.status || 502) } }, resolved.status as 400 | 402 | 429 | 502);
+    return c.json({ error: { message: resolved.error?.message || 'Unknown error', code: resolved.status || 502 } }, resolved.status as 400 | 402 | 429 | 502);
   }
 
   const cost = calcModelCost(

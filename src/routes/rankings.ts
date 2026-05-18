@@ -34,7 +34,7 @@ rankingRoutes.get('/rankings', async (c) => {
       ORDER BY total_calls DESC
     `);
 
-    return c.json({ success: true, data: rows });
+    return c.json({ object: 'list', data: rows });
   } catch (err) {
     logger.error(`rankings query failed: ${String(err)}`);
     return c.json({ error: { message: 'Failed to fetch rankings', code: 500 } }, 500);

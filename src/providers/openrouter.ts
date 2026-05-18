@@ -34,7 +34,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
   const start = Date.now();
   const key = apiKey();
   if (!key) {
-    return { success: false, error: 'OpenRouter API key not configured', latency_ms: 0 };
+    return { success: false, error: 'OpenRouter API key not configured', status: 500, latency_ms: 0 };
   }
 
   try {
@@ -59,9 +59,17 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
 
     const latency = Date.now() - start;
     if (!res.ok) {
-      const text = await res.text().catch(() => '');
+      const raw = await res.text().catch(() => '');
+      // Try to extract a clean message from JSON error response
+      let text = raw;
+      try {
+        const j = JSON.parse(raw);
+        text = j.error?.message || j.message || raw;
+      } catch {
+        text = raw.replace(/\s*\{[\s\S]*$/, '').trim() || raw;
+      }
       const retryable = res.status === 429 || res.status >= 500;
-      return { success: false, error: `OpenRouter ${res.status}: ${text}`, latency_ms: latency, retryable };
+      return { success: false, error: text, status: res.status, latency_ms: latency, retryable };
     }
 
     const json = (await res.json()) as OrChatResponse;
@@ -71,7 +79,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     const reasoning = msg?.reasoning_content;
     const toolCalls = msg?.tool_calls;
     if (!content && !toolCalls?.length) {
-      return { success: false, error: 'Empty response from OpenRouter', latency_ms: latency, retryable: true };
+      return { success: false, error: 'Empty response from OpenRouter', status: 502, latency_ms: latency, retryable: true };
     }
 
     return {
@@ -86,7 +94,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
       latency_ms: latency,
     };
   } catch (err) {
-    return { success: false, error: String(err), latency_ms: Date.now() - start, retryable: true };
+    return { success: false, error: String(err), status: 502, latency_ms: Date.now() - start, retryable: true };
   }
 }
 
@@ -146,7 +154,7 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
   const start = Date.now();
   const key = apiKey();
   if (!key) {
-    return { success: false, error: 'OpenRouter API key not configured', latency_ms: 0 };
+    return { success: false, error: 'OpenRouter API key not configured', status: 500, latency_ms: 0 };
   }
 
   try {
@@ -170,9 +178,17 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
 
     const latency = Date.now() - start;
     if (!res.ok) {
-      const text = await res.text().catch(() => '');
+      const raw = await res.text().catch(() => '');
+      // Try to extract a clean message from JSON error response
+      let text = raw;
+      try {
+        const j = JSON.parse(raw);
+        text = j.error?.message || j.message || raw;
+      } catch {
+        text = raw.replace(/\s*\{[\s\S]*$/, '').trim() || raw;
+      }
       const retryable = res.status === 429 || res.status >= 500;
-      return { success: false, error: `OpenRouter ${res.status}: ${text}`, latency_ms: latency, retryable };
+      return { success: false, error: text, status: res.status, latency_ms: latency, retryable };
     }
 
     // embed success path
