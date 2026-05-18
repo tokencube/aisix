@@ -117,7 +117,7 @@ function mapModel(id: string, m: LiteLLMModel): ModelSpec | null {
   const mode = m.mode || 'chat';
   if (mode !== 'chat') return null;
 
-  const provider = PROVIDER_MAP[m.litellm_provider] || 'cf-aigw';
+  const provider = PROVIDER_MAP[m.litellm_provider] || 'openrouter';
   const maxInput = m.max_input_tokens || m.max_tokens || 4096;
   const maxOutput = m.max_output_tokens || m.max_tokens || 4096;
 
