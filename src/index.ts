@@ -55,10 +55,7 @@ app.get('/health', (c) =>
   c.json({ status: 'ok', mode: process.env.RT_MODE || 'router', ts: Date.now() })
 );
 
-// ── Public JSON API routes (register BEFORE HTML pages so they win) ──
-app.route('/', rankingRoutes);  // /rankings JSON — must precede rankingsPageRoutes
-
-// ── HTML pages (no auth, shadow JSON if same path) ───────────
+// ── HTML pages (no auth) ────────────────────────────────────────
 app.route('/', homeRoutes);
 app.route('/', playgroundRoutes);
 app.route('/', rankingsPageRoutes);
