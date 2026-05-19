@@ -66,7 +66,7 @@ async function loadRankings() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', loadRankings);
+if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', loadRankings); } else { loadRankings(); }
 `;
 }
 

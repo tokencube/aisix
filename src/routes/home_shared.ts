@@ -392,7 +392,7 @@ export const SHARED_CSS = /* css */ `
 }
 * { box-sizing:border-box; margin:0; padding:0; }
 html { scroll-behavior:smooth; scroll-padding-top:60px; }
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background:var(--bg); color:var(--text); line-height:1.6; -webkit-font-smoothing:antialiased; padding-top:var(--nav-h); }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background:var(--bg); color:var(--text); line-height:1.6; -webkit-font-smoothing:antialiased; padding-top:var(--nav-h); overflow-x:hidden; max-width:100vw; touch-action:manipulation; overscroll-behavior-x:none; -webkit-overflow-scrolling:touch; }
 
 nav { position:fixed; top:0; left:0; right:0; z-index:100; height:var(--nav-h); background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 24px; }
 nav .nav-brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--text); text-decoration:none; letter-spacing:-0.3px; }
@@ -695,7 +695,7 @@ export function renderNav(lang: Lang, activePage: string): string {
     <a href="/"${active('models')}>${t(lang, 'nav_models')}</a>
     <a href="/playground"${active('playground')}>${t(lang, 'nav_playground')}</a>
     <a href="/rankings"${active('rankings')}>${t(lang, 'nav_rankings')}</a>
-    <a href="/billing"${active('billing')}>${t(lang, 'nav_billing')}</a>
+    <a href="/billing"${active('billing')} id="nav-billing-link" style="display:none">${t(lang, 'nav_billing')}</a>
     <a href="/docs">${t(lang, 'nav_docs')}</a>
   </div>
   <div class="nav-actions" id="nav-actions">
@@ -874,12 +874,16 @@ function showAuthGated() {
   for (var i = 0; i < els.length; i++) els[i].classList.add('visible');
   var bar = document.getElementById('user-bar');
   if (bar) bar.classList.add('visible');
+  var bl = document.getElementById('nav-billing-link');
+  if (bl) bl.style.display = '';
 }
 function hideAuthGated() {
   var els = document.querySelectorAll('.auth-gated');
   for (var i = 0; i < els.length; i++) els[i].classList.remove('visible');
   var bar = document.getElementById('user-bar');
   if (bar) bar.classList.remove('visible');
+  var bl = document.getElementById('nav-billing-link');
+  if (bl) bl.style.display = 'none';
 }
 function updateNavForAuth(email) {
   var si = document.getElementById('nav-signin-btn');
@@ -888,6 +892,8 @@ function updateNavForAuth(email) {
   if (su) su.style.display = 'none';
   var el = document.getElementById('user-bar-email');
   if (el) el.textContent = email || '';
+  var bl = document.getElementById('nav-billing-link');
+  if (bl) bl.style.display = '';
   if (typeof onAuthReady === 'function') onAuthReady();
 }
 function signOut() {
