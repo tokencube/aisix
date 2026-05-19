@@ -9,6 +9,7 @@ import { getRedis } from '../lib/redis.js';
 import { getAuth } from '../middleware/auth.js';
 import { sha256hex, sha256hexShort } from '../lib/sha256.js';
 import { verifyPassword } from '../lib/password.js';
+import { allCircuitStatuses, resetCircuit } from '../lib/circuit_breaker.js';
 import {
   getDisabledState,
   disableModels,
@@ -316,6 +317,25 @@ adminRoutes.get('/admin/providers', async (c) => {
     logger.error(`providers list failed: ${String(err)}`);
     return c.json({ error: { message: 'Failed to list providers', code: 500 } }, 500);
   }
+});
+
+// GET /v1/admin/circuits — real-time circuit breaker status
+adminRoutes.get('/admin/circuits', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  return c.json({ success: true, data: allCircuitStatuses() });
+});
+
+// POST /v1/admin/circuits/:provider/reset — reset a circuit breaker
+adminRoutes.post('/admin/circuits/:provider/reset', async (c) => {
+  if (!isAdmin(c)) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+  const provider = c.req.param('provider');
+  resetCircuit(provider);
+  logger.info(`circuit reset: ${provider}`);
+  return c.json({ success: true, provider, message: 'Circuit reset to closed' });
 });
 
 // ── User activation management ─────────────────────────────

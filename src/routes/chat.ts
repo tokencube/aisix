@@ -9,6 +9,7 @@ import { getRedis } from '../lib/redis.js';
 import { getCache, setCache, chatCacheKey } from '../lib/cache.js';
 import { getAuth } from '../middleware/auth.js';
 import { withRetry } from '../lib/retry.js';
+import { allowRequest, recordSuccess, recordFailure } from '../lib/circuit_breaker.js';
 import type { ChatMessage, ChatRequest, ChatTool } from '../providers/types.js';
 
 export const chatRoutes = new Hono();
@@ -217,6 +218,39 @@ async function resolveAndCall(body: ChatRequestBody) {
     return { error: { message: `Chat not supported by provider: ${providerName}`, code: 502 }, status: 502 as const };
   }
 
+  // Circuit breaker: fail fast if provider is unhealthy
+  if (!allowRequest(providerName)) {
+    logger.warn(`circuit open for ${providerName}, failing fast`);
+    // Try fallback if configured
+    const fbId = modelSpec?.fallback_model;
+    if (fbId) {
+      const fbProv = getModelProvider(fbId);
+      if (fbProv && fbProv !== providerName) {
+        const fbProvider = getProvider(fbProv);
+        if (fbProvider?.chat && allowRequest(fbProv)) {
+          logger.info(`circuit open for ${providerName}, trying fallback: ${fbId}`);
+          const fbSpec = getModel(fbId);
+          const fbResult = await fbProvider.chat({
+            ...req,
+            model: fbSpec?.upstream_model_id ?? fbId,
+          });
+          if (fbResult.success) {
+            recordSuccess(fbProv);
+            return {
+              content: fbResult.data!.content,
+              model: fbResult.data!.model,
+              usage: fbResult.data!.usage,
+              latency_ms: fbResult.latency_ms,
+              provider: fbProv,
+            };
+          }
+          recordFailure(fbProv, fbResult.error);
+        }
+      }
+    }
+    return { error: { message: `Provider temporarily unavailable: ${providerName}`, code: 503 }, status: 503 as const };
+  }
+
   // Retry on transient errors (429/502/503 + network errors)
   const doChat = provider.chat;
   const { result, attempts } = await withRetry(
@@ -226,6 +260,7 @@ async function resolveAndCall(body: ChatRequestBody) {
   );
 
   if (!result.success) {
+    recordFailure(providerName, result.error);
     // Try fallback model if configured
     const fallbackId = modelSpec?.fallback_model;
     if (fallbackId) {
@@ -262,6 +297,7 @@ async function resolveAndCall(body: ChatRequestBody) {
     return { error: { message: cleanMsg, code: errStatus }, status: errStatus as 400 | 402 | 429 | 502 };
   }
 
+  recordSuccess(providerName);
   return {
     content: result.data!.content,
     model: result.data!.model,
