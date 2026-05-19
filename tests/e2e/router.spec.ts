@@ -4,7 +4,7 @@
 import { test, expect } from '@playwright/test';
 
 const BASE = process.env.ROUTER_BASE_URL || 'http://localhost:8787';
-const TOKEN = '07202b729140f8ede985e24d838c0070aeb71b2961a5ff3599b807d4a966c0b2';
+const TOKEN = process.env.ROUTER_TOKEN || 'REPLACE_ME';
 
 const authHeaders = {
   Authorization: `Bearer ${TOKEN}`,
@@ -24,7 +24,7 @@ test.describe('Health & Readiness', () => {
 test.describe('Auth & Rate Limiting', () => {
   test('POST /v1/chat/completions without token returns 401', async ({ request }) => {
     const res = await request.post(`${BASE}/v1/chat/completions`, {
-      data: { model: 'deepseek-v4-pro', messages: [{ role: 'user', content: 'hi' }] },
+      data: { model: 'deepseek-chat', messages: [{ role: 'user', content: 'hi' }] },
     });
     expect(res.status()).toBe(401);
   });
@@ -64,16 +64,16 @@ test.describe('Models', () => {
     const ids: string[] = body.data.map((m: any) => m.id);
 
     // Our custom models must be present
-    expect(ids).toContain('deepseek-v4-pro');
+    expect(ids).toContain('deepseek-chat');
     expect(ids).toContain('deepseek-v4-flash');
     expect(ids).toContain('moonshotai/kimi-k2-0905');
   });
 
   test('GET /v1/models/:modelId returns single model', async ({ request }) => {
-    const res = await request.get(`${BASE}/v1/models/deepseek-v4-pro`);
+    const res = await request.get(`${BASE}/v1/models/deepseek-chat`);
     expect(res.status()).toBe(200);
     const body = await res.json();
-    expect(body.id).toBe('deepseek-v4-pro');
+    expect(body.id).toBe('deepseek-chat');
     expect(body.object).toBe('model');
   });
 
@@ -84,10 +84,10 @@ test.describe('Models', () => {
 });
 
 test.describe('Chat Completions — Non-Streaming', () => {
-  test('deepseek-v4-pro returns valid chat completion', async ({ request }) => {
+  test('deepseek-chat returns valid chat completion', async ({ request }) => {
     const res = await request.post(`${BASE}/v1/chat/completions`, {
       headers: authHeaders,
-      data: { model: 'deepseek-v4-pro', messages: [{ role: 'user', content: 'Say "OK"' }] },
+      data: { model: 'deepseek-chat', messages: [{ role: 'user', content: 'Say "OK"' }] },
       timeout: 60000,
     });
     expect(res.status()).toBe(200);
@@ -97,7 +97,7 @@ test.describe('Chat Completions — Non-Streaming', () => {
     expect(body).toHaveProperty('id');
     expect(body.object).toBe('chat.completion');
     expect(body).toHaveProperty('created');
-    expect(body.model).toBe('deepseek-v4-pro');
+    expect(body.model).toBe('deepseek-chat');
     expect(Array.isArray(body.choices)).toBe(true);
     expect(body.choices.length).toBeGreaterThan(0);
     expect(body.choices[0]).toHaveProperty('message');
@@ -146,7 +146,7 @@ test.describe('Chat Completions — Streaming', () => {
     const res = await request.post(`${BASE}/v1/chat/completions`, {
       headers: authHeaders,
       data: {
-        model: 'deepseek-v4-flash',
+        model: 'deepseek-chat',
         messages: [{ role: 'user', content: 'Say "OK"' }],
         stream: true,
       },
@@ -172,7 +172,7 @@ test.describe('Chat Completions — Streaming', () => {
     const res = await request.post(`${BASE}/v1/chat/completions`, {
       headers: authHeaders,
       data: {
-        model: 'deepseek-v4-pro',
+        model: 'deepseek-chat',
         messages: [{ role: 'user', content: 'What is 2+2? Reply with just the number.' }],
         stream: true,
         max_tokens: 200,
