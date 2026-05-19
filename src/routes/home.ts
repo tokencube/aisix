@@ -434,7 +434,7 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 function renderHomePage(lang: Lang, modelCount: number, providerCount: number): string {
-  const heroCtaGetApi = lang === 'zh' ? '获得 API' : 'Get API';
+  const heroCtaGetApi = lang === 'zh' ? '获取密钥' : 'Get API';
   const heroCtaModels = lang === 'zh' ? '浏览模型' : 'Explore Models';
   const ctxLabel = lang === 'zh' ? '最大上下文' : 'Max Context';
   const freeLabel = lang === 'zh' ? '免费模型' : 'Free Models';
@@ -522,9 +522,9 @@ ${renderAuthModal(lang, config.emailOtpEnabled)}
             <span class="chip" data-cap="reasoning" onclick="toggleCap('reasoning')">${t(lang, 'badge_reasoning')}</span>
             <span class="chip" data-cap="vision" onclick="toggleCap('vision')">${t(lang, 'badge_vision')}</span>
             <span class="chip" data-cap="tools" onclick="toggleCap('tools')">${t(lang, 'badge_tools')}</span>
-            <span class="chip" data-cap="streaming" onclick="toggleCap('streaming')">Streaming</span>
-            <span class="chip" data-cap="json" onclick="toggleCap('json')">JSON</span>
-            <span class="chip" data-cap="function_calling" onclick="toggleCap('function_calling')">Function Calling</span>
+            <span class="chip" data-cap="streaming" onclick="toggleCap('streaming')">${t(lang, 'badge_streaming')}</span>
+            <span class="chip" data-cap="json" onclick="toggleCap('json')">${t(lang, 'badge_json')}</span>
+            <span class="chip" data-cap="function_calling" onclick="toggleCap('function_calling')">${t(lang, 'badge_function_calling')}</span>
           </div>
         </div>
         <div class="sidebar-section">

@@ -221,7 +221,7 @@ ${renderAuthModal(lang, config.emailOtpEnabled)}
             <div class="combobox-dropdown" id="combo-dropdown"></div>
           </div>
         </div>
-        <div class="form-group"><label>${lang === 'zh' ? '系统提示' : 'System Prompt'}</label><textarea id="chat-system" placeholder="${lang === 'zh' ? '可选：设置 AI 行为...' : 'Optional: set AI behavior...'}" style="min-height:56px"></textarea></div>
+        <div class="form-group"><label>${lang === 'zh' ? '系统提示' : 'System Prompt'}</label><textarea id="chat-system" placeholder="${lang === 'zh' ? '可选：设置助手行为...' : 'Optional: set AI behavior...'}" style="min-height:56px"></textarea></div>
         <div class="form-group"><label>${t(lang, 'label_message')}</label><textarea id="chat-msg" placeholder="${t(lang, 'chat_placeholder')}"></textarea></div>
         <div class="row" style="align-items:center;flex-wrap:wrap">
           <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.3px;white-space:nowrap">${lang === 'zh' ? '温度' : 'Temp'} <span id="temp-val">0.7</span></label>
