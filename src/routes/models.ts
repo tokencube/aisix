@@ -129,10 +129,14 @@ function filterBySearch(models: ModelEntry[], q: string): ModelEntry[] {
 modelRoutes.get('/models', async (c) => {
   await setRateLimitHeaders(c);
   const search = c.req.query('search') || '';
+  const limit = Math.min(1000, Math.max(1, parseInt(c.req.query('limit') || '100', 10)));
+  const offset = Math.max(0, parseInt(c.req.query('offset') || '0', 10));
 
   if (cachedModels && (Date.now() - cacheTs) < CACHE_TTL_MS) {
-    if (!search) return c.json(cachedModels);
-    return c.json({ object: 'list', data: filterBySearch(cachedModels.data, search) });
+    let filtered = search ? filterBySearch(cachedModels.data, search) : cachedModels.data;
+    const total = filtered.length;
+    filtered = filtered.slice(offset, offset + limit);
+    return c.json({ object: 'list', data: filtered, total });
   }
 
   const registry = getModelRegistry();

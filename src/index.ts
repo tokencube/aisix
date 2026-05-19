@@ -28,6 +28,7 @@ import { audioRoutes } from './routes/audio.js';
 import { billingRoutes } from './routes/billing.js';
 import { usageRoutes } from './routes/usage.js';
 import { creditsRoutes } from './routes/credits.js';
+import { parameterRoutes } from './routes/parameters.js';
 import { sha256hex } from './lib/sha256.js';
 
 const app = new Hono();
@@ -91,6 +92,7 @@ app.get('/v1/rankings', async (c) => {
 
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
+app.route('/v1', parameterRoutes);
 // rankingRoutes now registered as direct app.get above
 app.route('/v1', adminAuthRoutes); // /v1/auth/admin/login — no auth required
 

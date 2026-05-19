@@ -57,6 +57,7 @@ const chatBodySchema = z.object({
   stop: z.union([z.string(), z.array(z.string())]).optional(),
   response_format: z.object({ type: z.enum(['json_object', 'text']) }).optional(),
   stream_options: z.object({ include_usage: z.boolean().optional() }).optional(),
+  logit_bias: z.record(z.number().min(-100).max(100)).optional(),
 });
 
 type ChatRequestBody = z.infer<typeof chatBodySchema>;
@@ -240,6 +241,7 @@ async function resolveAndCall(body: ChatRequestBody) {
     stop: body.stop,
     response_format: body.response_format,
     stream_options: body.stream_options,
+    logit_bias: body.logit_bias,
   };
 
   if (!provider.chat) {

@@ -37,6 +37,7 @@ export interface ChatRequest {
   stop?: string | string[];
   response_format?: { type: 'json_object' | 'text' };
   stream_options?: { include_usage?: boolean };
+  logit_bias?: Record<string, number>;
 }
 
 export interface ChatResult {
