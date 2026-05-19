@@ -129,12 +129,14 @@ apiKeyRoutes.get('/auth/key', async (c) => {
           usage: usage.calls,
           token_usage: usage.tokens,
           is_free_tier: false,
+          scopes: authUser.scopes,
+          created_at: new Date().toISOString(),
           rate_limit: { requests: 1000, interval: '1d' },
         },
       });
     } catch {
       return c.json({
-        data: { label: 'Session', limit: 1000, usage: 0, token_usage: 0, is_free_tier: false, rate_limit: { requests: 1000, interval: '1d' } },
+        data: { label: 'Session', limit: 1000, usage: 0, token_usage: 0, is_free_tier: false, scopes: ['chat:completions'], created_at: new Date().toISOString(), rate_limit: { requests: 1000, interval: '1d' } },
       });
     }
   }

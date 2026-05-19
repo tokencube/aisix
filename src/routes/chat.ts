@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { config } from '../config.js';
 import { pgPool } from '../db/pool.js';
 import { getProvider } from '../providers/registry.js';
@@ -14,24 +15,51 @@ import type { ChatMessage, ChatRequest, ChatTool } from '../providers/types.js';
 
 export const chatRoutes = new Hono();
 
-interface ChatRequestBody {
-  model: string;
-  messages: ChatMessage[];
-  temperature?: number;
-  max_tokens?: number;
-  stream?: boolean;
-  reasoning_effort?: string;
-  tools?: ChatTool[];
-  tool_choice?: ChatRequest['tool_choice'];
-  top_p?: number;
-  frequency_penalty?: number;
-  presence_penalty?: number;
-  repetition_penalty?: number;
-  seed?: number;
-  stop?: string | string[];
-  response_format?: { type: 'json_object' | 'text' };
-  stream_options?: { include_usage?: boolean };
-}
+const chatMessageSchema = z.object({
+  role: z.string(),
+  content: z.string().nullable(),
+  reasoning_content: z.string().optional(),
+  tool_calls: z.array(z.object({
+    id: z.string(),
+    type: z.literal('function'),
+    function: z.object({ name: z.string(), arguments: z.string() }),
+  })).optional(),
+  tool_call_id: z.string().optional(),
+  name: z.string().optional(),
+});
+
+const chatToolSchema = z.object({
+  type: z.literal('function'),
+  function: z.object({
+    name: z.string(),
+    description: z.string().optional(),
+    parameters: z.record(z.unknown()).optional(),
+  }),
+});
+
+const chatBodySchema = z.object({
+  model: z.string().min(1),
+  messages: z.array(chatMessageSchema).min(1),
+  temperature: z.number().optional(),
+  max_tokens: z.number().int().positive().optional(),
+  stream: z.boolean().optional(),
+  reasoning_effort: z.string().optional(),
+  tools: z.array(chatToolSchema).optional(),
+  tool_choice: z.union([
+    z.literal('auto'), z.literal('none'), z.literal('required'),
+    z.object({ type: z.literal('function'), function: z.object({ name: z.string() }) }),
+  ]).optional(),
+  top_p: z.number().min(0).max(2).optional(),
+  frequency_penalty: z.number().min(-2).max(2).optional(),
+  presence_penalty: z.number().min(-2).max(2).optional(),
+  repetition_penalty: z.number().min(0).max(2).optional(),
+  seed: z.number().int().optional(),
+  stop: z.union([z.string(), z.array(z.string())]).optional(),
+  response_format: z.object({ type: z.enum(['json_object', 'text']) }).optional(),
+  stream_options: z.object({ include_usage: z.boolean().optional() }).optional(),
+});
+
+type ChatRequestBody = z.infer<typeof chatBodySchema>;
 
 async function checkRateLimit(agentId: string): Promise<boolean> {
   const redis = getRedis();
@@ -318,7 +346,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   const callerAgentId = authUser.agent_id;
 
   // Set rate limit headers on every chat response (OpenRouter compat)
-  if (authUser.auth_method === 'api_key' || authUser.auth_method === 'session') {
+  if (authUser.auth_method === 'api_key' || authUser.auth_method === 'session' || authUser.auth_method === 'router_token') {
     const redis = getRedis();
     const rlKey = `rl:${callerAgentId}:${new Date().toISOString().slice(0, 10)}`;
     const count = redis ? await redis.incr(rlKey) : 0;
@@ -334,16 +362,15 @@ chatRoutes.post('/chat/completions', async (c) => {
     }
   }
 
-  let body: ChatRequestBody;
-  try {
-    body = await c.req.json<ChatRequestBody>();
-  } catch {
+  const raw = await c.req.json().catch(() => null);
+  if (raw === null) {
     return c.json({ error: { message: 'Invalid JSON body', code: 400 } }, 400);
   }
-
-  if (!body.model || !body.messages?.length) {
-    return c.json({ error: { message: 'model and messages are required', code: 400 } }, 400);
+  const parsed = chatBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return c.json({ error: { message: parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '), code: 400 } }, 400);
   }
+  const body: ChatRequestBody = parsed.data;
 
   // Resolve short model names (e.g. "deepseek-chat" → "deepseek/deepseek-chat")
   const effectiveModel = resolveModelId(body.model);

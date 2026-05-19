@@ -25,6 +25,15 @@ function apiKey(): string {
   return config.deepseek?.apiKey || '';
 }
 
+/** Strip provider prefixes like "deepseek/" from model IDs for the upstream API. */
+function stripPrefix(modelId: string): string {
+  const prefixes = ['deepseek/', 'cf/', 'openrouter/', 'ollama/'];
+  for (const p of prefixes) {
+    if (modelId.startsWith(p)) return modelId.slice(p.length);
+  }
+  return modelId;
+}
+
 async function chat(req: ChatRequest): Promise<ChatResult> {
   const start = Date.now();
   const key = apiKey();
@@ -34,7 +43,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
 
   try {
     const body: Record<string, unknown> = {
-      model: req.model,
+      model: stripPrefix(req.model),
       messages: req.messages,
       temperature: req.temperature ?? 0.7,
       max_tokens: req.max_tokens ?? 4096,
@@ -102,7 +111,7 @@ async function chatStream(req: ChatRequest): Promise<Response> {
 
   try {
     const body: Record<string, unknown> = {
-      model: req.model,
+      model: stripPrefix(req.model),
       messages: req.messages,
       temperature: req.temperature ?? 0.7,
       max_tokens: req.max_tokens ?? 4096,
