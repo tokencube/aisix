@@ -6,6 +6,7 @@ import { getModel, getModelProvider, calcModelCost, isModelDisabled, isProviderD
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
+import { getCache, setCache, chatCacheKey } from '../lib/cache.js';
 import { getAuth } from '../middleware/auth.js';
 import { withRetry } from '../lib/retry.js';
 import type { ChatMessage, ChatRequest, ChatTool } from '../providers/types.js';
@@ -352,6 +353,30 @@ chatRoutes.post('/chat/completions', async (c) => {
         stream_options: body.stream_options,
       });
     }
+    // Check response cache (skip when tools are present — non-deterministic)
+    const hasTools = body.tools && body.tools.length > 0;
+    const cacheKey = hasTools ? null : chatCacheKey({
+      model: resolvedModel,
+      messages: body.messages,
+      temperature: body.temperature,
+      max_tokens: body.max_tokens,
+      top_p: body.top_p,
+      frequency_penalty: body.frequency_penalty,
+      presence_penalty: body.presence_penalty,
+      repetition_penalty: body.repetition_penalty,
+      seed: body.seed,
+      stop: body.stop,
+      response_format: body.response_format,
+      reasoning_effort: body.reasoning_effort,
+    });
+    if (cacheKey) {
+      const cached = await getCache(cacheKey);
+      if (cached) {
+        c.res.headers.set('X-Cache', 'HIT');
+        return c.json(JSON.parse(cached));
+      }
+    }
+
     const result = await provider.chat({
       model: resolvedModel,
       messages: body.messages,
@@ -374,12 +399,16 @@ chatRoutes.post('/chat/completions', async (c) => {
       await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: msg });
       return c.json({ error: { message: msg, code: 502 } }, 502);
     }
-    return c.json(makeChatCompletion({
+    const response = makeChatCompletion({
       content: result.data!.content,
       model: result.data!.model,
       usage: result.data!.usage,
       provider: 'cf-aigw',
-    }, body.model));
+    }, body.model);
+    if (cacheKey) {
+      await setCache(cacheKey, JSON.stringify(response));
+    }
+    return c.json(response);
   }
 
   // ── Router mode ──
@@ -542,7 +571,30 @@ chatRoutes.post('/chat/completions', async (c) => {
     });
   }
 
-  // Non-streaming path
+  // Non-streaming path — check cache first (skip when tools are present)
+  const hasTools = body.tools && body.tools.length > 0;
+  const cacheKey = hasTools ? null : chatCacheKey({
+    model: resolvedModel,
+    messages: body.messages,
+    temperature: body.temperature,
+    max_tokens: body.max_tokens,
+    top_p: body.top_p,
+    frequency_penalty: body.frequency_penalty,
+    presence_penalty: body.presence_penalty,
+    repetition_penalty: body.repetition_penalty,
+    seed: body.seed,
+    stop: body.stop,
+    response_format: body.response_format,
+    reasoning_effort: body.reasoning_effort,
+  });
+  if (cacheKey) {
+    const cached = await getCache(cacheKey);
+    if (cached) {
+      c.res.headers.set('X-Cache', 'HIT');
+      return c.json(JSON.parse(cached));
+    }
+  }
+
   const resolved = await resolveAndCall(body);
 
   if ('error' in resolved) {
@@ -590,5 +642,9 @@ chatRoutes.post('/chat/completions', async (c) => {
     status: 'success',
   });
 
-  return c.json(makeChatCompletion(resolved, body.model));
+  const response = makeChatCompletion(resolved, body.model);
+  if (cacheKey) {
+    await setCache(cacheKey, JSON.stringify(response));
+  }
+  return c.json(response);
 });
