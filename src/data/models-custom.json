@@ -1,13 +1,13 @@
 {
   "deepseek-v4-pro": {
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "upstream_model_id": "deepseek/deepseek-v4-pro",
     "supports_reasoning": true,
     "fallback_model": "deepseek-reasoner-direct",
     "description": "DeepSeek V4 Pro — full reasoning power. Best for complex analysis, code generation, and agent orchestration."
   },
   "deepseek-v4-flash": {
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "upstream_model_id": "deepseek/deepseek-v4-flash",
     "fallback_model": "deepseek-chat-direct",
     "description": "DeepSeek V4 Flash — fast and affordable. Best for classification, spam detection, and high-throughput tasks."
@@ -28,9 +28,9 @@
     "upstream_model_id": "anthropic/claude-haiku-4.5"
   },
   "deepseek-chat": {
-    "provider": "deepseek",
+    "provider": "openrouter",
     "upstream_model_id": "deepseek/deepseek-chat",
-    "description": "DeepSeek Chat (v3) — direct DeepSeek API. Fast chat model without reasoning.",
+    "description": "DeepSeek Chat (v3) — via OpenRouter. Fast chat model without reasoning.",
     "fallback_model": "deepseek-chat-direct"
   },
   "anthropic/claude-opus-4.7-fast": {
@@ -192,7 +192,7 @@
     "max_input_tokens": 1050000
   },
   "deepseek/deepseek-v4-pro": {
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_cost_per_token": 4.35E-7,
     "output_cost_per_token": 8.7E-7,
     "cache_read_input_token_cost": 3.625E-9,
@@ -200,14 +200,14 @@
     "fallback_model": "deepseek-reasoner-direct"
   },
   "deepseek/deepseek-v4-flash:free": {
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_cost_per_token": 0,
     "output_cost_per_token": 0,
     "max_input_tokens": 1048576,
     "fallback_model": "deepseek-chat-direct"
   },
   "deepseek/deepseek-v4-flash": {
-    "provider": "cf-aigw",
+    "provider": "openrouter",
     "input_cost_per_token": 1.12E-7,
     "output_cost_per_token": 2.24E-7,
     "cache_read_input_token_cost": 2.2E-8,
@@ -2028,11 +2028,13 @@
     "max_input_tokens": 8191
   },
   "deepseek-chat-direct": {
-    "provider": "deepseek",
+    "provider": "cf-aigw",
+    "upstream_model_id": "deepseek/deepseek-chat",
     "fallback_model": "deepseek-chat"
   },
   "deepseek-reasoner-direct": {
-    "provider": "deepseek",
+    "provider": "cf-aigw",
+    "upstream_model_id": "deepseek/deepseek-v4-pro",
     "fallback_model": "deepseek-v4-pro"
   }
 }
