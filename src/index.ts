@@ -7,6 +7,8 @@ import { pgPool, runMigrations, seedAdminUser } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
 import { authMiddleware, requireScope } from './middleware/auth.js';
 import { tracingMiddleware } from './lib/telemetry.js';
+import { metricsMiddleware } from './lib/metrics.js';
+import { metricsRoutes } from './routes/metrics.js';
 import { homeRoutes } from './routes/home.js';
 import { playgroundRoutes } from './routes/playground_page.js';
 import { rankingsPageRoutes } from './routes/rankings_page.js';
@@ -42,6 +44,8 @@ app.use('*', async (c, next) => {
 
 // OTel tracing
 app.use('*', tracingMiddleware);
+// Prometheus metrics collection
+app.use('*', metricsMiddleware);
 
 // Timing + access log
 app.use('*', async (c, next) => {
@@ -68,6 +72,9 @@ app.route('/', billingPageRoutes);
 app.route('/', adminPageRoutes);
 app.route('/', docsRoutes);
 app.route('/', modelDetailRoutes);
+
+// ── Metrics (Prometheus endpoint, no auth) ──
+app.route('/', metricsRoutes);
 
 // ── Public API routes (no auth, registered before protected routes) ──
 // Direct route registrations so Hono trie resolves them before sub-app middleware

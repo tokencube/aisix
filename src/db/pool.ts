@@ -138,6 +138,9 @@ export async function runMigrations() {
   await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS banned BOOLEAN NOT NULL DEFAULT FALSE`);
   await pgPool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT`);
 
+  // ── Per-key budget / spend limit ──────────────────────────
+  await pgPool.query(`ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS spend_limit_usd REAL NOT NULL DEFAULT 0`);
+
   console.log('[db] Migrations complete');
 }
 

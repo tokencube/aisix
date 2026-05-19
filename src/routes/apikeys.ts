@@ -14,7 +14,7 @@ interface ApiKeyRow {
   label: string;
   scopes: string[];
   created_at: string;
-  last_used_at: string | null;
+  last_used_at: string | null; spend_limit_usd: number;
   revoked_at: string | null;
 }
 
@@ -128,10 +128,10 @@ apiKeyRoutes.get('/auth/key', async (c) => {
           limit: 1000,
           usage: usage.calls,
           token_usage: usage.tokens,
-          is_free_tier: false,
+		is_free_tier: false,
           scopes: authUser.scopes,
           created_at: new Date().toISOString(),
-          rate_limit: { requests: 1000, interval: '1d' },
+		rate_limit: { requests: 1000, interval: '1d' },
         },
       });
     } catch {
@@ -152,8 +152,8 @@ apiKeyRoutes.get('/auth/key', async (c) => {
   try {
     const { sha256hex } = await import('../lib/sha256.js');
     const keyHash = sha256hex(apiKeyRaw);
-    const { rows } = await pgPool.query<{ label: string; scopes: string[]; created_at: string; last_used_at: string | null }>(
-      'SELECT label, scopes, created_at, last_used_at FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL',
+    const { rows } = await pgPool.query<{ label: string; scopes: string[]; created_at: string; last_used_at: string | null; spend_limit_usd: number }>(
+      'SELECT label, scopes, created_at, last_used_at, spend_limit_usd FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL',
       [keyHash],
     );
     if (!rows[0]) {
@@ -180,8 +180,9 @@ apiKeyRoutes.get('/auth/key', async (c) => {
         usage: usage.calls,
         token_usage: usage.tokens,
         cost_usd: usage.cost,
-        is_free_tier: false,
-        rate_limit: { requests: 1000, interval: '1d' },
+		spend_limit_usd: rows[0].spend_limit_usd || 0,
+		is_free_tier: false,
+		rate_limit: { requests: 1000, interval: '1d' },
       },
     });
   } catch (err) {

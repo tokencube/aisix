@@ -72,6 +72,25 @@ async function checkRateLimit(agentId: string): Promise<boolean> {
   return count <= 1000;
 }
 
+/** Check per-key spend limit. Returns true if allowed, false if exceeded. */
+async function checkKeySpendLimit(keyHash: string): Promise<{ allowed: boolean; spent: number; limit: number }> {
+  const { rows } = await pgPool.query<{ spend_limit_usd: number }>(
+    'SELECT spend_limit_usd FROM api_keys WHERE key_hash = $1 AND revoked_at IS NULL',
+    [keyHash],
+  );
+  const limit = rows[0]?.spend_limit_usd || 0;
+  if (limit <= 0) return { allowed: true, spent: 0, limit: 0 }; // No limit set
+
+  const { rows: spendRows } = await pgPool.query<{ spent: number }>(
+    `SELECT COALESCE(SUM(cost_usd), 0)::float AS spent
+     FROM llm_logs WHERE key_hash = $1
+     AND created_at >= date_trunc('month', CURRENT_DATE)`,
+    [keyHash],
+  );
+  const spent = spendRows[0]?.spent || 0;
+  return { allowed: spent < limit, spent, limit };
+}
+
 function makeChatCompletion(
   result: {
     content: string | null;
@@ -363,6 +382,15 @@ chatRoutes.post('/chat/completions', async (c) => {
     if (count > 1000) {
       await logFailedCall({ agent_id: callerAgentId, model: 'unknown', error_message: 'Rate limit exceeded', key_hash: authUser.key_hash });
       return c.json({ error: { message: 'Rate limit exceeded. Max 1000 calls per day.', code: 429 } }, 429);
+    }
+  }
+
+  // Per-key spend limit check
+  if (authUser.key_hash) {
+    const { allowed, spent, limit } = await checkKeySpendLimit(authUser.key_hash);
+    if (!allowed) {
+      await logFailedCall({ agent_id: callerAgentId, model: 'unknown', error_message: `Key spend limit exceeded ($${spent.toFixed(2)} / $${limit.toFixed(2)})`, key_hash: authUser.key_hash });
+      return c.json({ error: { message: `API key spend limit exceeded. Used $${spent.toFixed(2)} of $${limit.toFixed(2)} this month.`, code: 402 } }, 402);
     }
   }
 
