@@ -30,6 +30,7 @@ import { audioRoutes } from './routes/audio.js';
 import { billingRoutes } from './routes/billing.js';
 import { usageRoutes } from './routes/usage.js';
 import { creditsRoutes } from './routes/credits.js';
+import { moderationRoutes } from './routes/moderations.js';
 import { parameterRoutes } from './routes/parameters.js';
 import { sha256hex } from './lib/sha256.js';
 
@@ -111,6 +112,7 @@ protectedRoutes.use('*', authMiddleware);
 protectedRoutes.route('/', apiKeyRoutes);
 protectedRoutes.route('/', meRoutes);
 protectedRoutes.route('/', logRoutes);
+protectedRoutes.route('/', moderationRoutes);
 
 // Scope-gated route groups
 (function () {
