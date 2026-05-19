@@ -36,6 +36,7 @@ async function tryAllProviders(
   body: EmbedRequestBody,
 ): Promise<{ result: EmbedResult; providerName: string }> {
   const tried: string[] = [];
+  const errors: string[] = [];
   const modelProvider = getModelProvider(embedModel);
 
   // Order: model's designated provider → openrouter → ollama → cf-aigw
@@ -56,13 +57,20 @@ async function tryAllProviders(
 
     if (r.success) return { result: r, providerName: pName };
 
+    const errMsg = `${pName}: ${r.error || 'unknown error'}`;
+    errors.push(errMsg);
+    logger.warn({ provider: pName, error: r.error, model: embedModel }, 'embed provider failed');
+
     // Non-retryable errors (model doesn't support embeddings on this provider) → try next
     if (!r.retryable) continue;
 
     // Retryable errors (network flakiness) → also try next rather than immediately failing
   }
 
-  return { result: { success: false, error: 'All embedding providers failed', latency_ms: 0 }, providerName: tried[0] || 'unknown' };
+  return {
+    result: { success: false, error: `All embedding providers failed: ${errors.join('; ')}`, latency_ms: 0 },
+    providerName: tried[0] || 'unknown',
+  };
 }
 
 embeddingRoutes.post('/embeddings', async (c) => {
