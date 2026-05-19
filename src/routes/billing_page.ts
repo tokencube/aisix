@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 function renderBillingPage(lang: Lang, modelCount: number): string {
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'section_billing')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'billing')}
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${t(lang, 'section_billing')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'billing')}
 ${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">

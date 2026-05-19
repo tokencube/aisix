@@ -4,7 +4,7 @@ import { config } from '../config.js';
 export const adminPageRoutes = new Hono();
 
 function renderAdminPage(): string {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin — ZeroRouter</title><style>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Admin — ZeroRouter</title><style>
 :root {
   --bg:#0a0a0b; --surface:#131316; --border:#222226;
   --text:#e4e4e7; --text-dim:#8f8f93; --text-faint:#5c5c61;

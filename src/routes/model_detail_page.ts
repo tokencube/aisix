@@ -51,7 +51,7 @@ function renderModelDetailPage(lang: Lang, modelId: string, model: any, modelCou
     [t(lang, 'model_detail_fallback'), fallback],
   ];
 
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${modelId} — ZeroRouter</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${modelId} — ZeroRouter</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
 ${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">
@@ -96,7 +96,7 @@ modelDetailRoutes.get('/model/:modelId', (c) => {
   if (!model) {
     const qLang = c.req.query('lang');
     const lang: Lang = qLang === 'en' ? 'en' : 'zh';
-    return c.html(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'detail_not_found')} — ZeroRouter</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
+    return c.html(`<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${t(lang, 'detail_not_found')} — ZeroRouter</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
 <div class="container"><div style="text-align:center;padding:80px 24px"><h1 style="font-size:48px;margin-bottom:16px">404</h1><p style="color:var(--text-dim);margin-bottom:24px">${t(lang, 'detail_not_found')}</p><a href="/" style="color:var(--accent)">${t(lang, 'detail_back_home')}</a></div></div>
 ${renderRichFooter(lang, 0)}</body></html>`, 404);
   }

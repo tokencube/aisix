@@ -71,7 +71,7 @@ if (document.readyState === 'loading') { document.addEventListener('DOMContentLo
 }
 
 function renderRankingsPage(lang: Lang, modelCount: number): string {
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'section_rankings')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'rankings')}
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${t(lang, 'section_rankings')} — ${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'rankings')}
 ${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">

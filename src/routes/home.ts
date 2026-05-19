@@ -445,7 +445,7 @@ function renderHomePage(lang: Lang, modelCount: number, providerCount: number): 
   const sidebarFree = t(lang, 'sidebar_free_only');
   const filterAny = t(lang, 'filter_any');
 
-  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
+  return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${t(lang, 'title')}</title><style>${SHARED_CSS}</style></head><body>${renderNav(lang, 'models')}
 ${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="hero">
