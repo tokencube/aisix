@@ -44,19 +44,29 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
   }
 
   try {
+    const body: Record<string, unknown> = {
+      model: upstreamModel(req.model),
+      messages: req.messages,
+      temperature: req.temperature ?? 0.7,
+      max_tokens: req.max_tokens ?? 4096,
+      stream: false,
+    };
+    if (req.top_p !== undefined) body.top_p = req.top_p;
+    if (req.frequency_penalty !== undefined) body.frequency_penalty = req.frequency_penalty;
+    if (req.presence_penalty !== undefined) body.presence_penalty = req.presence_penalty;
+    if (req.repetition_penalty !== undefined) body.repetition_penalty = req.repetition_penalty;
+    if (req.seed !== undefined) body.seed = req.seed;
+    if (req.stop) body.stop = req.stop;
+    if (req.response_format) body.response_format = req.response_format;
+    if (req.stream_options) body.stream_options = req.stream_options;
+    if (req.tools) body.tools = req.tools;
+    if (req.tool_choice) body.tool_choice = req.tool_choice;
+    if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
+
     const res = await fetch(`${base()}/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: upstreamModel(req.model),
-        messages: req.messages,
-        temperature: req.temperature ?? 0.7,
-        max_tokens: req.max_tokens ?? 4096,
-        stream: false,
-        ...(req.reasoning_effort ? { reasoning_effort: req.reasoning_effort } : {}),
-        ...(req.tools ? { tools: req.tools } : {}),
-        ...(req.tool_choice ? { tool_choice: req.tool_choice } : {}),
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(120_000),
     });
 
@@ -102,19 +112,29 @@ async function chatStream(req: ChatRequest): Promise<Response> {
   }
 
   try {
+    const body: Record<string, unknown> = {
+      model: upstreamModel(req.model),
+      messages: req.messages,
+      temperature: req.temperature ?? 0.7,
+      max_tokens: req.max_tokens ?? 4096,
+      stream: true,
+    };
+    if (req.top_p !== undefined) body.top_p = req.top_p;
+    if (req.frequency_penalty !== undefined) body.frequency_penalty = req.frequency_penalty;
+    if (req.presence_penalty !== undefined) body.presence_penalty = req.presence_penalty;
+    if (req.repetition_penalty !== undefined) body.repetition_penalty = req.repetition_penalty;
+    if (req.seed !== undefined) body.seed = req.seed;
+    if (req.stop) body.stop = req.stop;
+    if (req.response_format) body.response_format = req.response_format;
+    if (req.stream_options) body.stream_options = req.stream_options;
+    if (req.tools) body.tools = req.tools;
+    if (req.tool_choice) body.tool_choice = req.tool_choice;
+    if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
+
     return await fetch(`${base()}/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: upstreamModel(req.model),
-        messages: req.messages,
-        temperature: req.temperature ?? 0.7,
-        max_tokens: req.max_tokens ?? 4096,
-        stream: true,
-        ...(req.reasoning_effort ? { reasoning_effort: req.reasoning_effort } : {}),
-        ...(req.tools ? { tools: req.tools } : {}),
-        ...(req.tool_choice ? { tool_choice: req.tool_choice } : {}),
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(120_000),
     });
   } catch (err) {

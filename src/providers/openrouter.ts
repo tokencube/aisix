@@ -45,15 +45,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
         'Content-Type': 'application/json',
         'HTTP-Referer': 'https://router.zmail.bot',
       },
-      body: JSON.stringify({
-        model: upstreamModel(req.model),
-        messages: req.messages,
-        temperature: req.temperature ?? 0.7,
-        max_tokens: req.max_tokens ?? 4096,
-        stream: false,
-        ...(req.tools ? { tools: req.tools } : {}),
-        ...(req.tool_choice ? { tool_choice: req.tool_choice } : {}),
-      }),
+      body: JSON.stringify(buildChatBody(req, false)),
       signal: AbortSignal.timeout(120_000),
     });
 
@@ -98,6 +90,27 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
   }
 }
 
+function buildChatBody(req: ChatRequest, stream: boolean): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    model: upstreamModel(req.model),
+    messages: req.messages,
+    temperature: req.temperature ?? 0.7,
+    max_tokens: req.max_tokens ?? 4096,
+    stream,
+  };
+  if (req.top_p !== undefined) body.top_p = req.top_p;
+  if (req.frequency_penalty !== undefined) body.frequency_penalty = req.frequency_penalty;
+  if (req.presence_penalty !== undefined) body.presence_penalty = req.presence_penalty;
+  if (req.repetition_penalty !== undefined) body.repetition_penalty = req.repetition_penalty;
+  if (req.seed !== undefined) body.seed = req.seed;
+  if (req.stop) body.stop = req.stop;
+  if (req.response_format) body.response_format = req.response_format;
+  if (req.stream_options) body.stream_options = req.stream_options;
+  if (req.tools) body.tools = req.tools;
+  if (req.tool_choice) body.tool_choice = req.tool_choice;
+  return body;
+}
+
 async function chatStream(req: ChatRequest): Promise<Response> {
   const key = apiKey();
   if (!key) {
@@ -115,15 +128,7 @@ async function chatStream(req: ChatRequest): Promise<Response> {
         'Content-Type': 'application/json',
         'HTTP-Referer': 'https://router.zmail.bot',
       },
-      body: JSON.stringify({
-        model: upstreamModel(req.model),
-        messages: req.messages,
-        temperature: req.temperature ?? 0.7,
-        max_tokens: req.max_tokens ?? 4096,
-        stream: true,
-        ...(req.tools ? { tools: req.tools } : {}),
-        ...(req.tool_choice ? { tool_choice: req.tool_choice } : {}),
-      }),
+      body: JSON.stringify(buildChatBody(req, true)),
       signal: AbortSignal.timeout(120_000),
     });
   } catch (err) {

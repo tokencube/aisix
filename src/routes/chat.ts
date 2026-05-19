@@ -21,6 +21,14 @@ interface ChatRequestBody {
   reasoning_effort?: string;
   tools?: ChatTool[];
   tool_choice?: ChatRequest['tool_choice'];
+  top_p?: number;
+  frequency_penalty?: number;
+  presence_penalty?: number;
+  repetition_penalty?: number;
+  seed?: number;
+  stop?: string | string[];
+  response_format?: { type: 'json_object' | 'text' };
+  stream_options?: { include_usage?: boolean };
 }
 
 async function checkRateLimit(agentId: string): Promise<boolean> {
@@ -194,6 +202,14 @@ async function resolveAndCall(body: ChatRequestBody) {
     reasoning_effort: body.reasoning_effort,
     tools: body.tools,
     tool_choice: body.tool_choice,
+    top_p: body.top_p,
+    frequency_penalty: body.frequency_penalty,
+    presence_penalty: body.presence_penalty,
+    repetition_penalty: body.repetition_penalty,
+    seed: body.seed,
+    stop: body.stop,
+    response_format: body.response_format,
+    stream_options: body.stream_options,
   };
 
   if (!provider.chat) {
@@ -326,6 +342,14 @@ chatRoutes.post('/chat/completions', async (c) => {
         reasoning_effort: body.reasoning_effort,
         tools: body.tools,
         tool_choice: body.tool_choice,
+        top_p: body.top_p,
+        frequency_penalty: body.frequency_penalty,
+        presence_penalty: body.presence_penalty,
+        repetition_penalty: body.repetition_penalty,
+        seed: body.seed,
+        stop: body.stop,
+        response_format: body.response_format,
+        stream_options: body.stream_options,
       });
     }
     const result = await provider.chat({
@@ -336,6 +360,14 @@ chatRoutes.post('/chat/completions', async (c) => {
       reasoning_effort: body.reasoning_effort,
       tools: body.tools,
       tool_choice: body.tool_choice,
+      top_p: body.top_p,
+      frequency_penalty: body.frequency_penalty,
+      presence_penalty: body.presence_penalty,
+      repetition_penalty: body.repetition_penalty,
+      seed: body.seed,
+      stop: body.stop,
+      response_format: body.response_format,
+      stream_options: body.stream_options,
     });
     if (!result.success) {
       const msg = result.error || 'LLM call failed';
@@ -395,6 +427,14 @@ chatRoutes.post('/chat/completions', async (c) => {
       reasoning_effort: body.reasoning_effort,
       tools: body.tools,
       tool_choice: body.tool_choice,
+      top_p: body.top_p,
+      frequency_penalty: body.frequency_penalty,
+      presence_penalty: body.presence_penalty,
+      repetition_penalty: body.repetition_penalty,
+      seed: body.seed,
+      stop: body.stop,
+      response_format: body.response_format,
+      stream_options: body.stream_options,
     });
 
     if (!upstream.ok && upstream.status !== 200) {

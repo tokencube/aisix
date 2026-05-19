@@ -29,6 +29,14 @@ export interface ChatRequest {
   reasoning_effort?: string;
   tools?: ChatTool[];
   tool_choice?: 'auto' | 'none' | 'required' | { type: 'function'; function: { name: string } };
+  top_p?: number;
+  frequency_penalty?: number;
+  presence_penalty?: number;
+  repetition_penalty?: number;
+  seed?: number;
+  stop?: string | string[];
+  response_format?: { type: 'json_object' | 'text' };
+  stream_options?: { include_usage?: boolean };
 }
 
 export interface ChatResult {
