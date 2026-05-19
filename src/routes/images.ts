@@ -48,7 +48,7 @@ imageRoutes.post('/images/generations', async (c) => {
 
   const startTime = Date.now();
   try {
-    const res = await fetch(`${base}/images/generations`, {
+    const res = await fetch(`${base}/v1/images/generations`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,

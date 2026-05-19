@@ -46,7 +46,7 @@ audioRoutes.post('/audio/speech', async (c) => {
 
   const startTime = Date.now();
   try {
-    const res = await fetch(`${base}/audio/speech`, {
+    const res = await fetch(`${base}/v1/audio/speech`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${token}`,

@@ -63,7 +63,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     if (req.tool_choice) body.tool_choice = req.tool_choice;
     if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
 
-    const res = await fetch(`${base()}/chat/completions`, {
+    const res = await fetch(`${base()}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -131,7 +131,7 @@ async function chatStream(req: ChatRequest): Promise<Response> {
     if (req.tool_choice) body.tool_choice = req.tool_choice;
     if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
 
-    const upstream = await fetch(`${base()}/chat/completions`, {
+    const upstream = await fetch(`${base()}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -164,7 +164,7 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
     if (req.encoding_format) body.encoding_format = req.encoding_format;
     if (req.dimensions) body.dimensions = req.dimensions;
 
-    const res = await fetch(`${base()}/embeddings`, {
+    const res = await fetch(`${base()}/v1/embeddings`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -198,7 +198,7 @@ async function embed(req: EmbedRequest): Promise<EmbedResult> {
 async function listModels(): Promise<ModelInfo[]> {
   if (!base() || !token()) return [];
   try {
-    const res = await fetch(`${base()}/models`, {
+    const res = await fetch(`${base()}/v1/models`, {
       headers: { 'Authorization': `Bearer ${token()}` },
       signal: AbortSignal.timeout(15_000),
     });
