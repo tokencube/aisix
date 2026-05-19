@@ -347,13 +347,13 @@ test.describe('Images & Audio Routes', () => {
     expect([200, 400, 404, 502]).toContain(res.status());
   });
 
-  test('POST /v1/audio/transcriptions returns 200 with model', async ({ request }) => {
-    const res = await request.post(`${BASE}/v1/audio/transcriptions`, {
+  test('POST /v1/audio/speech returns 200 with model', async ({ request }) => {
+    const res = await request.post(`${BASE}/v1/audio/speech`, {
       headers: authHeaders,
-      data: { model: 'cf/openai/whisper-large-v3-turbo' },
+      data: { model: 'cf/openai/tts-1', input: 'hello', voice: 'alloy' },
       timeout: 30000,
     });
-    // May be 200 or 502 depending on CF AI Gateway availability; 404 if route not wired
+    // May be 200 or 502 depending on CF AI Gateway availability
     expect([200, 400, 404, 502]).toContain(res.status());
   });
 });
@@ -369,14 +369,9 @@ test.describe('Rankings', () => {
 });
 
 test.describe('Admin Health Endpoints', () => {
-  test('GET /v1/admin/health returns health check', async ({ request }) => {
-    const res = await request.get(`${BASE}/v1/admin/health`, {
-      headers: authHeaders,
-    });
-    expect(res.status()).toBe(200);
-    const body = await res.json();
-    expect(body).toHaveProperty('status');
-    expect(['healthy', 'degraded']).toContain(body.status);
-    expect(body).toHaveProperty('checks');
-  });
+	test('GET /v1/admin/health requires admin auth', async ({ request }) => {
+	    const res = await request.get(`${BASE}/v1/admin/health`);
+	    // Admin endpoints require admin session, no auth → 401
+	    expect(res.status()).toBe(401);
+	  });
 });

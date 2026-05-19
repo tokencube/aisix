@@ -12,6 +12,7 @@ import { getCache, setCache, chatCacheKey } from '../lib/cache.js';
 import { getAuth } from '../middleware/auth.js';
 import { withRetry } from '../lib/retry.js';
 import { allowRequest, recordSuccess, recordFailure } from '../lib/circuit_breaker.js';
+import { moderateText } from '../lib/moderation.js';
 import type { ChatMessage, ChatRequest, ChatTool } from '../providers/types.js';
 
 export const chatRoutes = new Hono();
@@ -413,6 +414,22 @@ chatRoutes.post('/chat/completions', async (c) => {
     return c.json({ error: { message: parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '), code: 400 } }, 400);
   }
   const body: ChatRequestBody = parsed.data;
+
+  // Content moderation — check user messages before any upstream call
+  const userText = body.messages
+    .filter(m => m.role === 'user' && m.content)
+    .map(m => m.content!)
+    .join('\n');
+  if (userText) {
+    const modResult = moderateText(userText);
+    if (modResult.flagged) {
+      logger.warn({ flaggedCategories: Object.entries(modResult.categories).filter(([, v]) => v).map(([k]) => k) }, 'chat input flagged by moderation');
+      return c.json({
+        error: { message: 'Content moderation flagged the input', code: 400 },
+        moderation: modResult,
+      }, 400);
+    }
+  }
 
   // Resolve short model names (e.g. "deepseek-chat" → "deepseek/deepseek-chat")
   const effectiveModel = resolveModelId(body.model);
