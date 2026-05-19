@@ -67,6 +67,7 @@ app.route('/', modelDetailRoutes);
 // ── Public routes (no auth) ─────────────────────────────────
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
+app.route('/v1', rankingRoutes); // public like OpenRouter
 app.route('/v1', adminAuthRoutes); // /v1/auth/admin/login — no auth required
 
 // ── Protected routes ────────────────────────────────────────
@@ -119,13 +120,6 @@ protectedRoutes.route('/', logRoutes);
   const r = new Hono();
   r.use('*', requireScope('usage:read'));
   r.route('/', usageRoutes);
-  protectedRoutes.route('/', r);
-})();
-
-(function () {
-  const r = new Hono();
-  r.use('*', requireScope('rankings:read'));
-  r.route('/', rankingRoutes);
   protectedRoutes.route('/', r);
 })();
 
