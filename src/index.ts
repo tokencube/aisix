@@ -18,7 +18,6 @@ import { authRoutes } from './routes/auth.js';
 import { apiKeyRoutes } from './routes/apikeys.js';
 import { meRoutes } from './routes/me.js';
 import { logRoutes } from './routes/logs.js';
-import { rankingRoutes } from './routes/rankings.js';
 import { adminRoutes, adminAuthRoutes } from './routes/admin.js';
 import { anthropicRoutes } from './routes/anthropic.js';
 import { embeddingRoutes } from './routes/embeddings.js';
@@ -64,10 +63,30 @@ app.route('/', adminPageRoutes);
 app.route('/', docsRoutes);
 app.route('/', modelDetailRoutes);
 
-// ── Public routes (no auth) ─────────────────────────────────
+// ── Public API routes (no auth, registered before protected routes) ──
+// Direct route registrations so Hono trie resolves them before sub-app middleware
+app.get('/v1/rankings', async (c) => {
+  try {
+    const { rows } = await pgPool.query<{
+      model: string; provider: string; total_calls: number;
+      success_rate: number; avg_latency_ms: number;
+      total_cost_usd: number; avg_tokens_per_call: number;
+    }>(`SELECT model, provider, COUNT(*)::int AS total_calls,
+       ROUND(COUNT(*) FILTER (WHERE status = 'success')::numeric / NULLIF(COUNT(*), 0) * 100, 1) AS success_rate,
+       ROUND(AVG(latency_ms))::int AS avg_latency_ms,
+       ROUND(SUM(cost_usd)::numeric, 6) AS total_cost_usd,
+       ROUND(AVG(total_tokens))::int AS avg_tokens_per_call
+       FROM llm_logs WHERE created_at > NOW() - INTERVAL '7 days'
+       GROUP BY model, provider ORDER BY total_calls DESC`);
+    return c.json({ object: 'list', data: rows });
+  } catch (err) {
+    return c.json({ error: { message: 'Failed to fetch rankings', code: 500 } }, 500);
+  }
+});
+
 app.route('/v1', authRoutes);
 app.route('/v1', modelRoutes);
-app.route('/v1', rankingRoutes); // public like OpenRouter
+// rankingRoutes now registered as direct app.get above
 app.route('/v1', adminAuthRoutes); // /v1/auth/admin/login — no auth required
 
 // ── Protected routes ────────────────────────────────────────

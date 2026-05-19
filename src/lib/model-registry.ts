@@ -156,8 +156,12 @@ export function resolveModelId(shortName: string): ModelResolveResult {
   const enabled = getModelList().map(m => m.id);
   const enabledSet = new Set(enabled);
 
-  // 1. Exact match in enabled models
+  // 1. Exact match in enabled models — prefer cf/ prefix for bare names
   if (enabledSet.has(shortName)) {
+    const cfKey = `cf/${shortName}`;
+    if (!shortName.includes('/') && enabledSet.has(cfKey)) {
+      return { modelId: cfKey };
+    }
     return { modelId: shortName };
   }
 
