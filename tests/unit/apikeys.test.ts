@@ -200,6 +200,102 @@ describe('GET /apikeys', () => {
   });
 });
 
+describe('GET /v1/auth/key', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetAuth.mockReturnValue(null);
+  });
+
+  test('returns 401 when not authenticated', async () => {
+    const app = createTestApp();
+    const res = await app.request('/auth/key');
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe(401);
+  });
+
+  test('returns session key info with usage from DB', async () => {
+    mockGetAuth.mockReturnValue({ ...authUser, auth_method: 'session' });
+    mockPgQuery.mockResolvedValueOnce({ rows: [{ calls: 42, tokens: 5000 }] });
+
+    const app = createTestApp();
+    const res = await app.request('/auth/key');
+    expect(res.status).toBe(200);
+
+    const body = await res.json();
+    expect(body.data.label).toBe('Session');
+    expect(body.data.usage).toBe(42);
+    expect(body.data.token_usage).toBe(5000);
+    expect(body.data.limit).toBe(1000);
+  });
+
+  test('returns session key info with fallback on DB error', async () => {
+    mockGetAuth.mockReturnValue({ ...authUser, auth_method: 'router_token' });
+    mockPgQuery.mockRejectedValueOnce(new Error('db down'));
+
+    const app = createTestApp();
+    const res = await app.request('/auth/key');
+    expect(res.status).toBe(200);
+
+    const body = await res.json();
+    expect(body.data.usage).toBe(0);
+    expect(body.data.token_usage).toBe(0);
+  });
+
+  test('returns 400 when API key auth but no key in request', async () => {
+    mockGetAuth.mockReturnValue({ ...authUser, auth_method: 'api_key' });
+
+    const app = createTestApp();
+    const res = await app.request('/auth/key');
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe(400);
+  });
+
+  test('returns key info for valid API key', async () => {
+    mockGetAuth.mockReturnValue({ ...authUser, agent_id: 'u_abc123', auth_method: 'api_key' });
+    mockPgQuery.mockResolvedValueOnce({ rows: [{ label: 'My Key', scopes: ['chat:completions'], created_at: '2026-01-01T00:00:00Z', last_used_at: '2026-05-01T00:00:00Z' }] });
+    mockPgQuery.mockResolvedValueOnce({ rows: [{ calls: 100, tokens: 12000 }] });
+
+    const app = createTestApp();
+    const res = await app.request('/auth/key', {
+      headers: { 'Authorization': 'Bearer zb_test1234567890abcdef1234567890abcdef1234567890abcdef1234567890' },
+    });
+    expect(res.status).toBe(200);
+
+    const body = await res.json();
+    expect(body.data.label).toBe('My Key');
+    expect(body.data.usage).toBe(100);
+    expect(body.data.token_usage).toBe(12000);
+  });
+
+  test('returns 404 when API key hash not found in DB', async () => {
+    mockGetAuth.mockReturnValue({ ...authUser, agent_id: 'u_abc123', auth_method: 'api_key' });
+    mockPgQuery.mockResolvedValueOnce({ rows: [] });
+
+    const app = createTestApp();
+    const res = await app.request('/auth/key', {
+      headers: { 'x-api-key': 'zb_nonexistent' },
+    });
+    expect(res.status).toBe(404);
+    const body = await res.json();
+    expect(body.error.code).toBe(404);
+  });
+
+  test('returns 500 on database error for API key lookup', async () => {
+    mockGetAuth.mockReturnValue({ ...authUser, agent_id: 'u_abc123', auth_method: 'api_key' });
+    mockPgQuery.mockRejectedValueOnce(new Error('timeout'));
+
+    const app = createTestApp();
+    const res = await app.request('/auth/key', {
+      headers: { 'Authorization': 'Bearer zb_testkey' },
+    });
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.error.code).toBe(500);
+  });
+});
+
 describe('DELETE /apikeys/:hash', () => {
   beforeEach(() => {
     vi.clearAllMocks();

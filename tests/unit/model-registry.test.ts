@@ -290,7 +290,158 @@ describe('getDisabledState', () => {
   });
 });
 
+describe('resolveModelId', () => {
+  test('returns exact match when model exists', () => {
+    const result = mod.resolveModelId('deepseek-v4-pro');
+    // No cf/ variant in mock data, so returns bare name
+    expect(result.modelId).toBe('deepseek-v4-pro');
+  });
+
+  test('returns exact match when model with provider prefix exists', () => {
+    const result = mod.resolveModelId('openrouter/anthropic/claude-sonnet-4-6');
+    expect(result.modelId).toBe('openrouter/anthropic/claude-sonnet-4-6');
+  });
+
+  test('prefers cf/ prefix for bare model names when cf-prefixed version exists', () => {
+    // Add cf/deepseek-v4-pro to enabled models
+    const saved = mockFiles['models.json'];
+    mockFiles['models.json'] = JSON.stringify({
+      ...JSON.parse(saved),
+      'cf/deepseek-v4-pro': {
+        name: 'DeepSeek V4 Pro (CF)',
+        provider: 'cf-aigw',
+        mode: 'chat',
+        max_tokens: 128000, max_input_tokens: 96000, max_output_tokens: 32000,
+        input_cost_per_token: 4e-7, output_cost_per_token: 1.1e-6,
+        supports_reasoning: true, supports_streaming: true, supports_tools: true, supports_json_mode: true,
+        created: 1700000000,
+      },
+    });
+    mod.reloadModelRegistry();
+
+    const result = mod.resolveModelId('deepseek-v4-pro');
+    expect(result.modelId).toBe('cf/deepseek-v4-pro');
+
+    // Restore
+    mockFiles['models.json'] = saved;
+    mod.reloadModelRegistry();
+  });
+
+  test('returns last-segment match for single candidate', () => {
+    // 'claude-sonnet-4-6' matches last segment of 'openrouter/anthropic/claude-sonnet-4-6'
+    const result = mod.resolveModelId('claude-sonnet-4-6');
+    expect(result.modelId).toBe('openrouter/anthropic/claude-sonnet-4-6');
+  });
+
+  test('returns candidates when multiple models match last segment', () => {
+    // Add cf/claude-sonnet-4-6 so searching 'claude-sonnet-4-6' matches
+    // both 'openrouter/anthropic/claude-sonnet-4-6' and 'cf/claude-sonnet-4-6'
+    const saved = mockFiles['models.json'];
+    mockFiles['models.json'] = JSON.stringify({
+      ...JSON.parse(saved),
+      'cf/claude-sonnet-4-6': {
+        name: 'Claude Sonnet 4.6 (CF)',
+        provider: 'cf-aigw', mode: 'chat',
+        max_tokens: 200000, max_input_tokens: 200000, max_output_tokens: 32000,
+        input_cost_per_token: 3e-6, output_cost_per_token: 1.5e-5,
+        supports_reasoning: false, supports_streaming: true, supports_tools: true, supports_json_mode: true,
+        created: 1700000002,
+      },
+    });
+    mod.reloadModelRegistry();
+    const result = mod.resolveModelId('claude-sonnet-4-6');
+    expect(result.candidates).toBeDefined();
+    expect(result.candidates!.length).toBe(2);
+    // Restore
+    mockFiles['models.json'] = saved;
+    mod.reloadModelRegistry();
+  });
+
+  test('falls back to substring match when no segment match', () => {
+    const result = mod.resolveModelId('deepseek');
+    // 'deepseek' is substring of 'deepseek-v4-pro' and 'deepseek-v4-flash'
+    expect(result.candidates || result.modelId).toBeTruthy();
+  });
+
+  test('returns single substring match when exactly one model contains query', () => {
+    // 'v4-flash' is substring of 'deepseek-v4-flash' only (not 'deepseek-v4-pro')
+    const result = mod.resolveModelId('v4-flash');
+    expect(result.modelId).toBe('deepseek-v4-flash');
+  });
+
+  test('returns empty object for no match', () => {
+    const result = mod.resolveModelId('nonexistent-model-xyz');
+    expect(result).toEqual({});
+  });
+
+  test('excludes disabled models from resolution', () => {
+    mod.disableModels(['deepseek-v4-pro']);
+    const result = mod.resolveModelId('deepseek-v4-pro');
+    // deepseek-v4-pro is disabled, but deepseek-v4-flash is still enabled
+    // 'deepseek-v4-pro' won't match exactly, but substring 'deepseek' would
+    expect(result.modelId).toBeFalsy(); // exact match should not return disabled model
+  });
+});
+
+describe('models-custom.json overlay', () => {
+  test('merges custom model overrides into registry', () => {
+    // Add a models-custom.json with an override for an existing model
+    mockFiles['models-custom.json'] = JSON.stringify({
+      'deepseek-v4-pro': { name: 'DeepSeek V4 Pro (Custom)', max_tokens: 256000 },
+    });
+    mod.reloadModelRegistry();
+    const m = mod.getModel('deepseek-v4-pro');
+    expect(m).toBeDefined();
+    expect(m!.name).toBe('DeepSeek V4 Pro (Custom)');
+    expect(m!.max_tokens).toBe(256000);
+    // Other fields from models.json should still be present
+    expect(m!.provider).toBe('cf-aigw');
+
+    // Cleanup
+    delete mockFiles['models-custom.json'];
+    mod.reloadModelRegistry();
+  });
+
+  test('gracefully handles missing models-custom.json', () => {
+    // models-custom.json is not in mockFiles, should not crash
+    mod.reloadModelRegistry();
+    const reg = mod.getModelRegistry();
+    expect(Object.keys(reg)).toHaveLength(3);
+  });
+
+  test('gracefully handles invalid models-custom.json', () => {
+    mockFiles['models-custom.json'] = 'not json';
+    mod.reloadModelRegistry();
+    const reg = mod.getModelRegistry();
+    // Should still return base models (catch block catches parse error)
+    expect(Object.keys(reg)).toHaveLength(3);
+
+    // Cleanup
+    delete mockFiles['models-custom.json'];
+    mod.reloadModelRegistry();
+  });
+});
+
 describe('reloadModelRegistry', () => {
+  test('handles missing disabled file gracefully', () => {
+    // Remove disabled file to trigger loadDisabled catch path
+    const saved = mockFiles['models-disabled.json'];
+    delete mockFiles['models-disabled.json'];
+    mod.reloadModelRegistry();
+
+    // loadDisabled should return empty arrays (catch path)
+    const state = mod.getDisabledState();
+    expect(state.disabled_models).toEqual([]);
+    expect(state.disabled_providers).toEqual([]);
+    // Model list should still work
+    const list = mod.getModelList();
+    expect(list.length).toBeGreaterThan(0);
+
+    // Restore
+    mockFiles['models-disabled.json'] = saved;
+    mod.reloadModelRegistry();
+  });
+
   test('forces re-read from disk', () => {
     mod.getModelRegistry();
     const callsBefore = readFileSync.mock.calls.filter(
