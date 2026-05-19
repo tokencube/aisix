@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { getModel } from '../lib/model-registry.js';
+import { logger } from '../lib/logger.js';
 import type { ChatRequest, ChatResult, EmbedRequest, EmbedResult, ModelInfo, Provider } from './types.js';
 
 interface CfChatResponse {
@@ -44,8 +45,9 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
   }
 
   try {
+    const resolvedModel = upstreamModel(req.model);
     const body: Record<string, unknown> = {
-      model: upstreamModel(req.model),
+      model: resolvedModel,
       messages: req.messages,
       temperature: req.temperature ?? 0.7,
       max_tokens: req.max_tokens ?? 4096,
@@ -63,7 +65,10 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     if (req.tool_choice) body.tool_choice = req.tool_choice;
     if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
 
-    const res = await fetch(`${base()}/v1/chat/completions`, {
+    const url = `${base()}/v1/chat/completions`;
+    logger.info({ reqModel: req.model, resolvedModel, url, modelInBody: body.model, msgCount: (req.messages as unknown[] | undefined)?.length }, 'cf-aigw chat request');
+
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -73,6 +78,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     const latency = Date.now() - start;
     if (!res.ok) {
       const text = await res.text().catch(() => '');
+      logger.error({ status: res.status, body: text.slice(0, 500), reqModel: req.model, resolvedModel, url }, 'cf-aigw chat failed');
       const retryable = res.status === 429 || res.status >= 500;
       return { success: false, error: `CF AIGW ${res.status}: ${text}`, status: res.status, latency_ms: latency, retryable };
     }
