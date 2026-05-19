@@ -1,7 +1,17 @@
-const ts = () => new Date().toISOString();
+import pino from 'pino';
 
-export const logger = {
-  info: (msg: string) => console.log(`[${ts()}] INFO  ${msg}`),
-  warn: (msg: string) => console.warn(`[${ts()}] WARN  ${msg}`),
-  error: (msg: string) => console.error(`[${ts()}] ERROR ${msg}`),
-};
+const isDev = process.env.NODE_ENV !== 'production';
+
+export const logger = pino({
+  level: process.env.LOG_LEVEL || (isDev ? 'debug' : 'info'),
+  ...(isDev && {
+    transport: {
+      target: 'pino-pretty',
+      options: { colorize: true, translateTime: 'SYS:HH:MM:ss', ignore: 'pid,hostname' },
+    },
+  }),
+  redact: {
+    paths: ['password', 'password_hash', 'code', 'api_key', 'token', 'secret'],
+    censor: '[REDACTED]',
+  },
+});

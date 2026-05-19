@@ -1,10 +1,12 @@
 import 'dotenv/config';
+import './lib/telemetry.js'; // OTel init — must be first after dotenv
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { logger } from './lib/logger.js';
 import { pgPool, runMigrations, seedAdminUser } from './db/pool.js';
 import { connectRedis } from './lib/redis.js';
 import { authMiddleware, requireScope } from './middleware/auth.js';
+import { tracingMiddleware } from './lib/telemetry.js';
 import { homeRoutes } from './routes/home.js';
 import { playgroundRoutes } from './routes/playground_page.js';
 import { rankingsPageRoutes } from './routes/rankings_page.js';
@@ -36,6 +38,9 @@ app.use('*', async (c, next) => {
   c.res.headers.set('X-Request-ID', sha256hex(`${Date.now()}:${Math.random()}`).slice(0, 16));
   await next();
 });
+
+// OTel tracing
+app.use('*', tracingMiddleware);
 
 // Timing + access log
 app.use('*', async (c, next) => {

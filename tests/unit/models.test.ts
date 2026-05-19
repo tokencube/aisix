@@ -246,14 +246,13 @@ describe('GET /models', () => {
 });
 
 describe('GET /models (passthrough mode)', () => {
-  test('returns upstream models from cf-aigw in passthrough mode', async () => {
+  test('enriches live upstream models into full catalog in passthrough mode', async () => {
     modelCfg.mode = 'passthrough';
-    const upstreamModels = [
-      { id: 'upstream-model', object: 'model', created: 1, owned_by: 'cf' },
-    ];
     const mockProvider = {
       name: 'cf-aigw',
-      listModels: vi.fn().mockResolvedValue(upstreamModels),
+      listModels: vi.fn().mockResolvedValue([
+        { id: 'upstream-model', name: 'Upstream Model', created: 1, owned_by: 'cf' },
+      ]),
     };
     mockGetProvider.mockImplementation((name: string) =>
       name === 'cf-aigw' ? mockProvider : undefined,
@@ -265,7 +264,10 @@ describe('GET /models (passthrough mode)', () => {
 
     const body = await res.json();
     expect(body.object).toBe('list');
-    expect(body.data).toEqual(upstreamModels);
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0].id).toBe('upstream-model');
+    expect(body.data[0].object).toBe('model');
+    expect(body.data[0].owned_by).toBe('Cf');
   });
 
   test('falls through to registry when upstream returns empty list', async () => {
