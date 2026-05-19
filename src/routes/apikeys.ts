@@ -126,17 +126,30 @@ apiKeyRoutes.get('/auth/key', async (c) => {
         data: {
           label: 'Session',
           limit: 1000,
+          limit_remaining: Math.max(0, 1000 - usage.calls),
           usage: usage.calls,
           token_usage: usage.tokens,
-		is_free_tier: false,
+          is_free_tier: false,
+          is_provisioning_key: false,
           scopes: authUser.scopes,
           created_at: new Date().toISOString(),
-		rate_limit: { requests: 1000, interval: '1d' },
+          rate_limit: { requests: 1000, interval: '1d' },
         },
       });
     } catch {
       return c.json({
-        data: { label: 'Session', limit: 1000, usage: 0, token_usage: 0, is_free_tier: false, scopes: ['chat:completions'], created_at: new Date().toISOString(), rate_limit: { requests: 1000, interval: '1d' } },
+        data: {
+          label: 'Session',
+          limit: 1000,
+          limit_remaining: 1000,
+          usage: 0,
+          token_usage: 0,
+          is_free_tier: false,
+          is_provisioning_key: false,
+          scopes: ['chat:completions'],
+          created_at: new Date().toISOString(),
+          rate_limit: { requests: 1000, interval: '1d' },
+        },
       });
     }
   }
@@ -177,12 +190,14 @@ apiKeyRoutes.get('/auth/key', async (c) => {
         created_at: rows[0].created_at,
         last_used_at: rows[0].last_used_at,
         limit: 1000,
+        limit_remaining: Math.max(0, 1000 - usage.calls),
         usage: usage.calls,
         token_usage: usage.tokens,
         cost_usd: usage.cost,
-		spend_limit_usd: rows[0].spend_limit_usd || 0,
-		is_free_tier: false,
-		rate_limit: { requests: 1000, interval: '1d' },
+        spend_limit_usd: rows[0].spend_limit_usd || 0,
+        is_free_tier: false,
+        is_provisioning_key: false,
+        rate_limit: { requests: 1000, interval: '1d' },
       },
     });
   } catch (err) {
