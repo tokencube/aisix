@@ -669,6 +669,9 @@ chatRoutes.post('/chat/completions', async (c) => {
             key_hash: authUser.key_hash,
           });
 
+          // OpenRouter/LiteLLM parity: emit [DONE] before closing
+          const doneChunk = new TextEncoder().encode('data: [DONE]\n\n');
+          controller.enqueue(doneChunk);
           controller.close();
         } catch (err) {
           controller.error(err);

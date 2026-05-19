@@ -113,6 +113,15 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     bill_error_rate: '错误率',
     bill_loading: '正在加载计费数据...',
     bill_need_login: '登录后查看计费信息。',
+    bill_public_pricing: '公开定价',
+    bill_pub_free_title: '免费注册',
+    bill_pub_free_desc: '注册即获 API 密钥，无需信用卡。',
+    bill_pub_payg_title: '按量付费',
+    bill_pub_payg_desc: '只为实际使用的 token 付费，无隐藏费用。',
+    bill_pub_models_title: '500+ 模型',
+    bill_pub_models_desc: '接入全球主流大语言模型、嵌入模型。',
+    bill_pub_track_title: '实时追踪',
+    bill_pub_track_desc: '用量、费用、延迟实时可见，透明可控。',
     section_apikeys: '我的密钥',
     apikey_create_btn: '创建新密钥',
     apikey_create_label: '标签',
@@ -288,6 +297,15 @@ export const T: Record<Lang, Record<string, string | ((...args: any[]) => string
     bill_error_rate: 'Error Rate',
     bill_loading: 'Loading billing data...',
     bill_need_login: 'Sign in to view billing information.',
+    bill_public_pricing: 'Public Pricing',
+    bill_pub_free_title: 'Free Signup',
+    bill_pub_free_desc: 'Get an API key on signup. No credit card required.',
+    bill_pub_payg_title: 'Pay-as-you-go',
+    bill_pub_payg_desc: 'Only pay for tokens you use. No hidden fees.',
+    bill_pub_models_title: '500+ Models',
+    bill_pub_models_desc: 'Access all major LLMs and embedding models.',
+    bill_pub_track_title: 'Real-time Tracking',
+    bill_pub_track_desc: 'Usage, cost, and latency visible in real time.',
     section_apikeys: 'My API Keys',
     apikey_create_btn: 'Create New Key',
     apikey_create_label: 'Label',
@@ -545,6 +563,15 @@ a:hover { color:var(--accent-hover); }
 .billing-chart { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; }
 .billing-chart h3 { font-size:13px; font-weight:500; color:var(--text-dim); margin-bottom:8px; }
 .billing-chart svg { width:100%; height:auto; display:block; }
+.pricing-public { margin-bottom:24px; }
+.pricing-public h2 { font-size:16px; font-weight:600; margin-bottom:12px; color:var(--text); }
+.pricing-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+@media (max-width:768px) { .pricing-grid { grid-template-columns:repeat(2,1fr); } }
+@media (max-width:480px) { .pricing-grid { grid-template-columns:1fr; } }
+.pricing-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; text-align:center; }
+.pricing-card .pricing-icon { font-size:24px; margin-bottom:8px; }
+.pricing-card h3 { font-size:13px; font-weight:600; color:var(--text); margin-bottom:4px; }
+.pricing-card p { font-size:11px; color:var(--text-faint); line-height:1.5; }
 
 .user-bar { display:none; padding:8px 16px; font-size:12px; color:var(--text-dim); background:#f5f5f5; border-radius:var(--radius); margin-bottom:16px; align-items:center; justify-content:space-between; }
 .user-bar.visible { display:flex; }

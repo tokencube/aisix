@@ -130,6 +130,16 @@ ${renderAuthModal(lang, config.emailOtpEnabled)}
 
 <div class="container">
 
+  <section class="pricing-public">
+    <h2>${t(lang, 'bill_public_pricing')}</h2>
+    <div class="pricing-grid">
+      <div class="pricing-card"><div class="pricing-icon">&#x1F680;</div><h3>${t(lang, 'bill_pub_free_title')}</h3><p>${t(lang, 'bill_pub_free_desc')}</p></div>
+      <div class="pricing-card"><div class="pricing-icon">&#x1F4B3;</div><h3>${t(lang, 'bill_pub_payg_title')}</h3><p>${t(lang, 'bill_pub_payg_desc')}</p></div>
+      <div class="pricing-card"><div class="pricing-icon">&#x1F310;</div><h3>${t(lang, 'bill_pub_models_title')}</h3><p>${t(lang, 'bill_pub_models_desc')}</p></div>
+      <div class="pricing-card"><div class="pricing-icon">&#x1F4CA;</div><h3>${t(lang, 'bill_pub_track_title')}</h3><p>${t(lang, 'bill_pub_track_desc')}</p></div>
+    </div>
+  </section>
+
   <section>
     <h2>${t(lang, 'section_billing')}</h2>
     <div class="billing-grid" id="billing-stats">
