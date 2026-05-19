@@ -59,7 +59,8 @@ test.describe('Models', () => {
   });
 
   test('GET /v1/models includes our custom models', async ({ request }) => {
-    const res = await request.get(`${BASE}/v1/models`);
+    // Use high limit to ensure custom models are included (they sort after live openrouter models)
+    const res = await request.get(`${BASE}/v1/models?limit=5000`);
     const body = await res.json();
     const ids: string[] = body.data.map((m: any) => m.id);
 
@@ -229,7 +230,7 @@ test.describe('Embeddings', () => {
   test('POST /v1/embeddings returns embedding vector', async ({ request }) => {
     const res = await request.post(`${BASE}/v1/embeddings`, {
       headers: authHeaders,
-      data: { model: 'qwen3-embedding', input: 'hello world' },
+      data: { model: 'qwen3-embedding:0.6b', input: 'hello world' },
       timeout: 30000,
     });
     expect(res.status()).toBe(200);
@@ -245,7 +246,7 @@ test.describe('Embeddings', () => {
   test('POST /v1/embeddings with array input returns multiple embeddings', async ({ request }) => {
     const res = await request.post(`${BASE}/v1/embeddings`, {
       headers: authHeaders,
-      data: { model: 'qwen3-embedding', input: ['hello', 'world'] },
+      data: { model: 'qwen3-embedding:0.6b', input: ['hello', 'world'] },
       timeout: 30000,
     });
     expect(res.status()).toBe(200);
@@ -255,7 +256,7 @@ test.describe('Embeddings', () => {
 
   test('POST /v1/embeddings without auth returns 401', async ({ request }) => {
     const res = await request.post(`${BASE}/v1/embeddings`, {
-      data: { model: 'qwen3-embedding', input: 'test' },
+      data: { model: 'qwen3-embedding:0.6b', input: 'test' },
     });
     expect(res.status()).toBe(401);
   });
