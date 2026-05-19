@@ -128,6 +128,11 @@ vi.mock('../../src/lib/model-registry.js', () => ({
     if (id === 'fallback-model') return 'openrouter';
     return undefined;
   }),
+  getModelProviders: vi.fn((id: string) => {
+    if (id === 'test-model') return [{ name: 'cf-aigw', weight: 1 }];
+    if (id === 'fallback-model') return [{ name: 'openrouter', weight: 1 }];
+    return [];
+  }),
   calcModelCost: vi.fn().mockReturnValue(0.01), // 1 cent — verifiable debit
   isModelDisabled: vi.fn().mockReturnValue(false),
   isProviderDisabled: vi.fn().mockReturnValue(false),

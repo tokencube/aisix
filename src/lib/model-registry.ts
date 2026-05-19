@@ -1,12 +1,15 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import type { ProviderWeight } from './load_balancer.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export interface ModelSpec {
   name: string;
   provider: string;
+  /** Multiple providers with weights for load balancing. Overrides `provider` when present. */
+  providers?: ProviderWeight[];
   litellm_provider?: string;
   /** Human-readable display name (e.g. "DeepSeek: V4 Flash") */
   display_name?: string;
@@ -133,6 +136,22 @@ export function getModelProvider(modelId: string): string | undefined {
   if (isModelDisabled(modelId)) return undefined;
   if (isProviderDisabled(m.provider)) return undefined;
   return m.provider || undefined;
+}
+
+/** Get all providers for a model with weights. Falls back to single `provider` with weight=1. */
+export function getModelProviders(modelId: string): ProviderWeight[] {
+  const m = getModelRegistry()[modelId];
+  if (!m || isModelDisabled(modelId)) return [];
+
+  if (m.providers && m.providers.length > 0) {
+    return m.providers.filter(p => !isProviderDisabled(p.name));
+  }
+
+  if (m.provider && !isProviderDisabled(m.provider)) {
+    return [{ name: m.provider, weight: 1 }];
+  }
+
+  return [];
 }
 
 export interface ModelResolveResult {

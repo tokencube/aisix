@@ -29,6 +29,7 @@ vi.mock('../../src/providers/registry.js', () => ({
 vi.mock('../../src/lib/model-registry.js', () => ({
   getModel: vi.fn(),
   getModelProvider: vi.fn(),
+  getModelProviders: vi.fn(() => []),
   getModelRegistry: vi.fn(() => ({})),
   calcModelCost: vi.fn(() => 0),
   isModelDisabled: vi.fn(() => false),
@@ -49,7 +50,7 @@ import { chatRoutes, isRetryableError, extractStreamUsage } from '../../src/rout
 import { pgPool } from '../../src/db/pool.js';
 import { getAuth } from '../../src/middleware/auth.js';
 import { getProvider } from '../../src/providers/registry.js';
-import { getModel, getModelProvider, calcModelCost, isModelDisabled, isProviderDisabled } from '../../src/lib/model-registry.js';
+import { getModel, getModelProvider, getModelProviders, calcModelCost, isModelDisabled, isProviderDisabled } from '../../src/lib/model-registry.js';
 import { withRetry } from '../../src/lib/retry.js';
 import { getRedis } from '../../src/lib/redis.js';
 
@@ -58,6 +59,7 @@ const mockGetAuth = getAuth as ReturnType<typeof vi.fn>;
 const mockGetProvider = getProvider as ReturnType<typeof vi.fn>;
 const mockGetModel = getModel as ReturnType<typeof vi.fn>;
 const mockGetModelProvider = getModelProvider as ReturnType<typeof vi.fn>;
+const mockGetModelProviders = getModelProviders as ReturnType<typeof vi.fn>;
 const mockCalcModelCost = calcModelCost as ReturnType<typeof vi.fn>;
 const mockIsModelDisabled = isModelDisabled as ReturnType<typeof vi.fn>;
 const mockIsProviderDisabled = isProviderDisabled as ReturnType<typeof vi.fn>;
@@ -101,6 +103,7 @@ function standardMocks() {
   mockIsModelDisabled.mockReturnValue(false);
   mockIsProviderDisabled.mockReturnValue(false);
   mockGetModelProvider.mockReturnValue('test-provider');
+  mockGetModelProviders.mockReturnValue([{ name: 'test-provider', weight: 1 }]);
   mockGetModel.mockReturnValue({ provider: 'test-provider', upstream_model_id: 'test-upstream' });
   mockCalcModelCost.mockReturnValue(0.001);
   const chatFn = makeChatMock(true);

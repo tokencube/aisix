@@ -1,13 +1,19 @@
 {
   "deepseek-v4-pro": {
-    "provider": "openrouter",
+    "providers": [
+      { "name": "cf-aigw", "weight": 70 },
+      { "name": "openrouter", "weight": 30 }
+    ],
     "upstream_model_id": "deepseek/deepseek-v4-pro",
     "supports_reasoning": true,
     "fallback_model": "deepseek-reasoner-direct",
     "description": "DeepSeek V4 Pro — full reasoning power. Best for complex analysis, code generation, and agent orchestration."
   },
   "deepseek-v4-flash": {
-    "provider": "openrouter",
+    "providers": [
+      { "name": "cf-aigw", "weight": 70 },
+      { "name": "openrouter", "weight": 30 }
+    ],
     "upstream_model_id": "deepseek/deepseek-v4-flash",
     "fallback_model": "deepseek-chat-direct",
     "description": "DeepSeek V4 Flash — fast and affordable. Best for classification, spam detection, and high-throughput tasks."
@@ -28,9 +34,12 @@
     "upstream_model_id": "anthropic/claude-haiku-4.5"
   },
   "deepseek-chat": {
-    "provider": "openrouter",
+    "providers": [
+      { "name": "cf-aigw", "weight": 70 },
+      { "name": "openrouter", "weight": 30 }
+    ],
     "upstream_model_id": "deepseek/deepseek-chat",
-    "description": "DeepSeek Chat (v3) — via OpenRouter. Fast chat model without reasoning.",
+    "description": "DeepSeek Chat (v3) — load balanced across CF AI Gateway + OpenRouter. Fast chat model without reasoning.",
     "fallback_model": "deepseek-chat-direct"
   },
   "anthropic/claude-opus-4.7-fast": {

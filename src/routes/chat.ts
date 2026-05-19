@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { pgPool } from '../db/pool.js';
 import { getProvider } from '../providers/registry.js';
-import { getModel, getModelProvider, calcModelCost, isModelDisabled, isProviderDisabled, resolveModelId } from '../lib/model-registry.js';
+import { getModel, getModelProvider, getModelProviders, calcModelCost, isModelDisabled, isProviderDisabled, resolveModelId } from '../lib/model-registry.js';
+import { selectProvider } from '../lib/load_balancer.js';
 import { insertLlmLog } from './logs.js';
 import { logger } from '../lib/logger.js';
 import { getRedis } from '../lib/redis.js';
@@ -196,9 +197,14 @@ function stripProviderPrefix(modelId: string): string {
 
 /** Resolve provider for a model ID, with fuzzy matching + passthrough fallback. */
 export function resolveProviderForModel(modelId: string): string | undefined {
-  // 1. Exact registry match
-  const fromRegistry = getModelProvider(modelId);
-  if (fromRegistry) return fromRegistry;
+  // 1. Exact registry match with load balancing
+  const fromRegistry = getModelProviders(modelId);
+  if (fromRegistry.length > 0 && fromRegistry[0]) {
+    const selected = selectProvider(fromRegistry);
+    if (selected) return selected.name;
+    // All providers unhealthy, return first for error message
+    return fromRegistry[0].name;
+  }
 
   // 2. Provider prefix hint (e.g. "cf/deepseek-chat" → cf-aigw provider)
   const slash = modelId.indexOf('/');
@@ -206,8 +212,6 @@ export function resolveProviderForModel(modelId: string): string | undefined {
     const prefix = modelId.slice(0, slash);
     const mapped = PROVIDER_PREFIX_MAP[prefix];
     if (mapped) {
-      const unprefixed = modelId.slice(slash + 1);
-      if (getModel(unprefixed)) return mapped;
       return mapped;
     }
   }
@@ -215,6 +219,12 @@ export function resolveProviderForModel(modelId: string): string | undefined {
   // 3. Fuzzy match: try to resolve short names like "deepseek-chat" → "deepseek/deepseek-chat"
   const resolved = resolveModelId(modelId);
   if (resolved.modelId) {
+    const resolvedProviders = getModelProviders(resolved.modelId);
+    if (resolvedProviders.length > 0 && resolvedProviders[0]) {
+      const selected = selectProvider(resolvedProviders);
+      if (selected) return selected.name;
+      return resolvedProviders[0].name;
+    }
     return getModelProvider(resolved.modelId) ?? 'openrouter';
   }
 
