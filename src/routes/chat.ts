@@ -183,7 +183,7 @@ export function isRetryableError(error?: string): boolean {
  *  overrides the provider from the registry. This lets users force a specific provider. */
 const PROVIDER_PREFIX_MAP: Record<string, string> = {
   'cf': 'cf-aigw',
-  'deepseek': 'deepseek',
+  'deepseek': 'cf-aigw',
   'openrouter': 'openrouter',
   'ollama': 'ollama',
 };
