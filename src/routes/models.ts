@@ -282,8 +282,10 @@ modelRoutes.get('/models', async (c) => {
     logger.warn('models: empty registry + no live models from any provider');
   }
 
-  const data = search ? filterBySearch(models, search) : models;
-  return c.json({ object: 'list', data });
+  let filtered = search ? filterBySearch(models, search) : models;
+  const total = filtered.length;
+  filtered = filtered.slice(offset, offset + limit);
+  return c.json({ object: 'list', data: filtered, total });
 });
 
 function makeModelDetail(m: NonNullable<ReturnType<typeof getModel>>, modelId: string) {
