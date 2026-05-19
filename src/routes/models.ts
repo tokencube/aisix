@@ -130,17 +130,6 @@ modelRoutes.get('/models', async (c) => {
   await setRateLimitHeaders(c);
   const search = c.req.query('search') || '';
 
-  if (config.mode === 'passthrough') {
-    const provider = getProvider('cf-aigw');
-    if (provider?.listModels) {
-      const upstream = await provider.listModels();
-      if (upstream.length > 0) {
-        const data = search ? filterBySearch(upstream as ModelEntry[], search) : upstream;
-        return c.json({ object: 'list', data });
-      }
-    }
-  }
-
   if (cachedModels && (Date.now() - cacheTs) < CACHE_TTL_MS) {
     if (!search) return c.json(cachedModels);
     return c.json({ object: 'list', data: filterBySearch(cachedModels.data, search) });
