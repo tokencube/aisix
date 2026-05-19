@@ -63,17 +63,19 @@ export async function insertLlmLog(entry: {
   latency_ms: number;
   status: string;
   error_message?: string;
+  key_hash?: string;
 }): Promise<void> {
   try {
     await pgPool.query(
       `INSERT INTO llm_logs (agent_id, model, provider, prompt_tokens, completion_tokens,
-         total_tokens, cost_usd, latency_ms, status, error_message)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+         total_tokens, cost_usd, latency_ms, status, error_message, key_hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
       [
         entry.agent_id, entry.model, entry.provider,
         entry.prompt_tokens, entry.completion_tokens, entry.total_tokens,
         entry.cost_usd, entry.latency_ms, entry.status,
         entry.error_message || null,
+        entry.key_hash || null,
       ],
     );
   } catch (err) {

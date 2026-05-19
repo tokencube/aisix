@@ -8,6 +8,7 @@ export interface AuthUser {
   email: string;
   auth_method: 'router_token' | 'api_key' | 'session';
   scopes: string[];
+  key_hash?: string;
 }
 
 /** Check whether authUser has one of the required scopes. Wildcard "*" grants everything. */
@@ -69,6 +70,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
             email: '',
             auth_method: 'api_key',
             scopes: row.scopes,
+            key_hash: keyHash,
           } satisfies AuthUser);
           return next();
         }

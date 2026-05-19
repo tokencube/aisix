@@ -54,11 +54,13 @@ export const llmLogs = pgTable(
     latencyMs: integer('latency_ms').notNull().default(0),
     status: text('status').notNull().default('success'),
     errorMessage: text('error_message'),
+    keyHash: text('key_hash'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index('idx_llm_logs_agent_id').on(table.agentId),
     index('idx_llm_logs_created_at').on(table.createdAt),
+    index('idx_llm_logs_key_hash').on(table.keyHash),
   ],
 );
 

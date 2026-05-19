@@ -74,6 +74,7 @@ imageRoutes.post('/images/generations', async (c) => {
         latency_ms: latency,
         status: 'error',
         error_message: JSON.stringify(data).slice(0, 500),
+        key_hash: authUser.key_hash,
       });
       const msg = (data?.error as { message?: string })?.message || data?.message || 'Image generation failed';
       const code = (res.status >= 400 ? res.status : 502) as 400|401|402|403|404|429|500|502|503;
@@ -88,6 +89,7 @@ imageRoutes.post('/images/generations', async (c) => {
       cost_usd: 0,
       latency_ms: latency,
       status: 'success',
+      key_hash: authUser.key_hash,
     });
 
     return c.json(data, res.status as 200 | 201);

@@ -134,6 +134,7 @@ async function logFailedCall(params: {
   agent_id: string;
   model?: string;
   error_message: string;
+  key_hash?: string;
 }): Promise<void> {
   await insertLlmLog({
     agent_id: params.agent_id,
@@ -146,6 +147,7 @@ async function logFailedCall(params: {
     latency_ms: 0,
     status: 'error',
     error_message: params.error_message,
+    key_hash: params.key_hash,
   });
 }
 
@@ -359,7 +361,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     c.res.headers.set('X-RateLimit-Remaining', String(remaining));
     c.res.headers.set('X-RateLimit-Reset', String(Math.floor(resetAt)));
     if (count > 1000) {
-      await logFailedCall({ agent_id: callerAgentId, model: 'unknown', error_message: 'Rate limit exceeded' });
+      await logFailedCall({ agent_id: callerAgentId, model: 'unknown', error_message: 'Rate limit exceeded', key_hash: authUser.key_hash });
       return c.json({ error: { message: 'Rate limit exceeded. Max 1000 calls per day.', code: 429 } }, 429);
     }
   }
@@ -383,12 +385,12 @@ chatRoutes.post('/chat/completions', async (c) => {
 
   // Reject disabled models early
   if (isModelDisabled(resolvedModel)) {
-    await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: `Model is disabled: ${resolvedModel}` });
+    await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: `Model is disabled: ${resolvedModel}`, key_hash: authUser.key_hash });
     return c.json({ error: { message: `Model is disabled: ${resolvedModel}`, code: 403 } }, 403);
   }
   const modelProvider = resolveProviderForModel(resolvedModel);
   if (modelProvider && isProviderDisabled(modelProvider)) {
-    await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: `Provider is disabled: ${modelProvider}` });
+    await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: `Provider is disabled: ${modelProvider}`, key_hash: authUser.key_hash });
     return c.json({ error: { message: `Provider is disabled: ${modelProvider}`, code: 403 } }, 403);
   }
 
@@ -396,7 +398,7 @@ chatRoutes.post('/chat/completions', async (c) => {
   if (config.mode === 'passthrough') {
     const provider = getProvider('cf-aigw');
     if (!provider || !provider.chat || !provider.chatStream) {
-      await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: 'CF AI Gateway provider not available' });
+      await logFailedCall({ agent_id: callerAgentId, model: resolvedModel, error_message: 'CF AI Gateway provider not available', key_hash: authUser.key_hash });
       return c.json({ error: { message: 'CF AI Gateway provider not available', code: 502 } }, 502);
     }
     if (body.stream) {
@@ -556,6 +558,7 @@ chatRoutes.post('/chat/completions', async (c) => {
         latency_ms: Date.now() - startTime,
         status: 'error',
         error_message: `${providerName} ${upstream.status}: ${text.slice(0, 500)}`,
+        key_hash: authUser.key_hash,
       });
       const errMsg = `${providerName} ${upstream.status}: ${text}`;
       const cleanMsg = errMsg.replace(/\s*\{[\s\S]*$/, '');
@@ -608,6 +611,7 @@ chatRoutes.post('/chat/completions', async (c) => {
             cost_usd: streamCost,
             latency_ms: Date.now() - startTime,
             status: 'success',
+            key_hash: authUser.key_hash,
           });
 
           controller.close();
@@ -674,6 +678,7 @@ chatRoutes.post('/chat/completions', async (c) => {
       latency_ms: 0,
       status: 'error',
       error_message: resolved.error?.message || 'Unknown error',
+      key_hash: authUser.key_hash,
     });
     return c.json({ error: { message: resolved.error?.message || 'Unknown error', code: resolved.status || 502 } }, resolved.status as 400 | 402 | 429 | 502);
   }
@@ -705,6 +710,7 @@ chatRoutes.post('/chat/completions', async (c) => {
     cost_usd: cost,
     latency_ms: resolved.latency_ms,
     status: 'success',
+    key_hash: authUser.key_hash,
   });
 
   const response = makeChatCompletion(resolved, body.model);

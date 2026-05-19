@@ -114,6 +114,7 @@ embeddingRoutes.post('/embeddings', async (c) => {
       latency_ms: Date.now() - startTime,
       status: 'error',
       error_message: result.error?.slice(0, 500),
+      key_hash: authUser.key_hash,
     });
     return c.json({
       error: { message: result.error || 'Embedding failed', code: 'server_error' },
@@ -142,6 +143,7 @@ embeddingRoutes.post('/embeddings', async (c) => {
     cost_usd: cost,
     latency_ms: result.latency_ms,
     status: 'success',
+    key_hash: authUser.key_hash,
   });
 
   return c.json({

@@ -76,6 +76,7 @@ audioRoutes.post('/audio/speech', async (c) => {
         latency_ms: latency,
         status: 'error',
         error_message: errorMsg.slice(0, 500),
+        key_hash: authUser.key_hash,
       });
       const code = (res.status >= 400 ? res.status : 502) as 400|401|402|403|404|429|500|502|503;
       return c.json({ error: { message: errorMsg, code } }, code);
@@ -91,6 +92,7 @@ audioRoutes.post('/audio/speech', async (c) => {
       cost_usd: 0,
       latency_ms: latency,
       status: 'success',
+      key_hash: authUser.key_hash,
     });
 
     const contentType = res.headers.get('Content-Type') || 'audio/mpeg';

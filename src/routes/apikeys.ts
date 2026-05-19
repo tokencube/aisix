@@ -160,14 +160,15 @@ apiKeyRoutes.get('/auth/key', async (c) => {
       return c.json({ error: { message: 'API key not found', code: 404 } }, 404);
     }
 
-    const { rows: usageRows } = await pgPool.query<{ calls: number; tokens: number }>(
+    const { rows: usageRows } = await pgPool.query<{ calls: number; tokens: number; cost: number }>(
       `SELECT COUNT(*)::int AS calls,
-              COALESCE(SUM(total_tokens), 0)::int AS tokens
-       FROM llm_logs WHERE agent_id = $1
+              COALESCE(SUM(total_tokens), 0)::int AS tokens,
+              COALESCE(SUM(cost_usd), 0)::float AS cost
+       FROM llm_logs WHERE key_hash = $1
        AND created_at >= CURRENT_DATE`,
-      [authUser.agent_id],
+      [keyHash],
     );
-    const usage = usageRows[0] || { calls: 0, tokens: 0 };
+    const usage = usageRows[0] || { calls: 0, tokens: 0, cost: 0 };
 
     return c.json({
       data: {
@@ -178,6 +179,7 @@ apiKeyRoutes.get('/auth/key', async (c) => {
         limit: 1000,
         usage: usage.calls,
         token_usage: usage.tokens,
+        cost_usd: usage.cost,
         is_free_tier: false,
         rate_limit: { requests: 1000, interval: '1d' },
       },
