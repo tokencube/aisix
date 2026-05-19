@@ -131,11 +131,16 @@ async function chatStream(req: ChatRequest): Promise<Response> {
     if (req.tool_choice) body.tool_choice = req.tool_choice;
     if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
 
-    return await fetch(`${base()}/chat/completions`, {
+    const upstream = await fetch(`${base()}/chat/completions`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token()}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(120_000),
+    });
+    return new Response(upstream.body, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers: upstream.headers,
     });
   } catch (err) {
     return new Response(
