@@ -3,6 +3,7 @@ pub mod chat_completions;
 pub mod completions;
 pub mod embeddings;
 mod format_handler;
+pub mod health;
 pub mod messages;
 pub mod metrics;
 pub mod models;

@@ -61,9 +61,8 @@ impl AppState {
 }
 
 pub fn create_router(state: AppState) -> Result<Router> {
-    let mut router = Router::new()
-        .route("/metrics", get(handlers::metrics::metrics))
-        .merge(Router::new().route("/v1/models", get(handlers::models::list_models)))
+    let api_router = Router::new()
+        .route("/v1/models", get(handlers::models::list_models))
         .route(
             "/v1/chat/completions",
             post(handlers::format_handler::<handlers::chat_completions::ChatCompletionsAdapter>),
@@ -84,6 +83,13 @@ pub fn create_router(state: AppState) -> Result<Router> {
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(from_fn_with_state(state.clone(), middlewares::auth))
         .layer(from_fn(middlewares::trace));
+
+    let mut router = Router::new()
+        .route("/health", get(handlers::health::health))
+        .route("/ready", get(handlers::health::ready))
+        .route("/live", get(handlers::health::live))
+        .route("/metrics", get(handlers::metrics::metrics))
+        .merge(api_router);
 
     let cors = &state.config.server.proxy.cors;
     if cors.enabled {
