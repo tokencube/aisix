@@ -162,12 +162,34 @@ pub struct Server {
     pub admin: ServerAdmin,
 }
 
+#[derive(Clone, Debug, Deserialize)]
+pub struct Database {
+    /// PostgreSQL connection URL (e.g. postgres://user:pass@host/db)
+    pub url: String,
+    /// Max connections in the pool (default: 10)
+    #[serde(default = "default_db_pool_size")]
+    pub max_connections: u32,
+}
+
+fn default_db_pool_size() -> u32 { 10 }
+
+impl Default for Database {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            max_connections: default_db_pool_size(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Default)]
 pub struct Config {
     #[serde(default)]
     pub deployment: Deployment,
     #[serde(default)]
     pub server: Server,
+    #[serde(default)]
+    pub database: Database,
 }
 
 type ConfigItemKey = String;

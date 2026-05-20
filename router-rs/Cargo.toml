@@ -150,6 +150,14 @@ backon = { version = "1.6.0", default-features = false, features = [
   "tokio-sleep",
 ] }
 tower-http = { version = "0.6.10", features = ["cors"] }
+sqlx = { version = "0.8", default-features = false, features = [
+  "macros",
+  "migrate",
+  "postgres",
+  "runtime-tokio",
+  "tls-native-tls",
+  "uuid",
+] }
 
 [build-dependencies]
 vergen-git2 = { version = "9.1.0" }

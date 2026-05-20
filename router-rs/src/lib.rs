@@ -1,5 +1,6 @@
 mod admin;
 pub mod config;
+pub mod db;
 mod proxy;
 pub mod utils;
 
@@ -90,8 +91,9 @@ pub async fn run_with_provider(
 ) -> Result<()> {
     let resources =
         Arc::new(config::entities::ResourceRegistry::new(config_provider.clone()).await);
-    let message_history_storage: Arc<dyn proxy::message_history::MessageHistoryStorage> =
-        Arc::new(proxy::message_history::InMemoryMessageHistoryStorage::default());
+    let message_history_storage = db::create_message_history_storage(&config.database)
+        .await
+        .context("failed to create message history storage")?;
 
     let gateway = Arc::new(gateway::Gateway::new(
         gateway::providers::default_provider_registry()
