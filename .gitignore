@@ -8,3 +8,4 @@ infra/cloudflared-tunnel-token.txt
 cloudflared/credentials.json
 tests/coverage/
 src/scripts/models.json
+.tmp/

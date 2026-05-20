@@ -29,6 +29,12 @@ services:
       # Direct provider API keys (optional)
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+
+      # SOCKS5 proxy for region-restricted providers
+      SOCKS5_PROXY: ${SOCKS5_PROXY:-}
 
       # Router auth
       ROUTER_TOKEN: ${ROUTER_TOKEN:?Router token required}
