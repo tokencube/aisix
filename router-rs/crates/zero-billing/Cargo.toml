@@ -1,0 +1,12 @@
+[package]
+name = "zero-billing"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Zero balance management — deduction, Stripe, voucher, transaction ledger"
+
+[dependencies]
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
