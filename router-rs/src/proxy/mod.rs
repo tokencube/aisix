@@ -19,7 +19,7 @@ use axum::{
 
 use self::message_history::MessageHistoryStorage;
 use crate::{
-    config::{Config, entities::ResourceRegistry},
+    config::{Config, ConfigProvider, entities::ResourceRegistry},
     gateway::Gateway,
 };
 use zero_billing::BillingProvider;
@@ -28,6 +28,7 @@ use zero_billing::BillingProvider;
 pub struct AppState {
     #[allow(dead_code)]
     config: Arc<Config>,
+    config_provider: Arc<dyn ConfigProvider>,
     resources: Arc<ResourceRegistry>,
     gateway: Arc<Gateway>,
     message_history_storage: Arc<dyn MessageHistoryStorage>,
@@ -37,6 +38,7 @@ pub struct AppState {
 impl AppState {
     pub fn new(
         config: Arc<Config>,
+        config_provider: Arc<dyn ConfigProvider>,
         resources: Arc<ResourceRegistry>,
         gateway: Arc<Gateway>,
         message_history_storage: Arc<dyn MessageHistoryStorage>,
@@ -44,11 +46,16 @@ impl AppState {
     ) -> Self {
         Self {
             config,
+            config_provider,
             resources,
             gateway,
             message_history_storage,
             billing,
         }
+    }
+
+    pub fn config_provider(&self) -> Arc<dyn ConfigProvider> {
+        self.config_provider.clone()
     }
 
     pub fn resources(&self) -> Arc<ResourceRegistry> {
@@ -88,6 +95,14 @@ pub fn create_router(state: AppState) -> Result<Router> {
         .route("/v1/completions", post(handlers::completions::completions))
         .route("/v1/moderations", post(handlers::moderations::moderations))
         .route("/v1/auth/key", get(handlers::auth_key::auth_key))
+        .route(
+            "/v1/keys",
+            get(handlers::keys::list_keys).post(handlers::keys::create_key),
+        )
+        .route(
+            "/v1/keys/{key_id}",
+            get(handlers::keys::get_key).delete(handlers::keys::delete_key),
+        )
         .route("/v1/usage", get(handlers::usage::usage))
         .route("/v1/credits", get(handlers::credits::credits))
         .route(

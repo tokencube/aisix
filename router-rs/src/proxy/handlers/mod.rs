@@ -5,6 +5,7 @@ pub mod credits;
 pub mod embeddings;
 mod format_handler;
 pub mod health;
+pub mod keys;
 pub mod messages;
 pub mod metrics;
 pub mod models;
