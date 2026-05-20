@@ -1,4 +1,7 @@
+use axum::Json;
 use axum::response::{IntoResponse, Response};
+use http::StatusCode;
+use serde_json::json;
 use thiserror::Error;
 use tokio::time::error::Elapsed;
 
@@ -24,6 +27,8 @@ pub enum ChatCompletionError {
     Timeout(#[from] Elapsed),
     #[error("Model was not inserted into request context after authorization check")]
     MissingModelInContext,
+    #[error("Billing error: {0}")]
+    BillingError(#[from] zero_billing::BillingError),
 }
 
 impl IntoResponse for ChatCompletionError {
@@ -38,6 +43,30 @@ impl IntoResponse for ChatCompletionError {
             ChatCompletionError::MissingModelInContext => {
                 missing_model_response("Chat Completions")
             }
+            ChatCompletionError::BillingError(err) => match &err {
+                zero_billing::BillingError::InsufficientBalance { .. } => (
+                    StatusCode::PAYMENT_REQUIRED,
+                    Json(json!({
+                        "error": {
+                            "message": err.to_string(),
+                            "type": "invalid_request_error",
+                            "code": "insufficient_balance",
+                        }
+                    })),
+                )
+                    .into_response(),
+                _ => (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({
+                        "error": {
+                            "message": "Internal billing error",
+                            "type": "api_error",
+                            "code": "billing_error",
+                        }
+                    })),
+                )
+                    .into_response(),
+            },
         }
     }
 }

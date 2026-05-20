@@ -1,6 +1,7 @@
 mod span_attributes;
 mod types;
 
+use async_trait::async_trait;
 use axum::response::sse::Event as SseEvent;
 use fastrace::Span;
 use opentelemetry_semantic_conventions::attribute::GEN_AI_RESPONSE_FINISH_REASONS;
@@ -13,6 +14,7 @@ pub use types::ChatCompletionError;
 
 use super::FormatHandlerAdapter;
 use crate::{
+    config::entities::{ApiKey, Model, ResourceEntry},
     gateway::{
         error::GatewayError,
         formats::OpenAIChatFormat,
@@ -22,12 +24,30 @@ use crate::{
             openai::{ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse},
         },
     },
-    proxy::guardrails::{
-        input_guardrail_payload_from_chat_messages, input_payload_from_check_payload,
-        input_payload_to_chat_messages, output_guardrail_payload_from_chat_messages,
-        output_payload_from_check_payload, output_payload_to_chat_messages,
+    proxy::{
+        AppState,
+        guardrails::{
+            input_guardrail_payload_from_chat_messages, input_payload_from_check_payload,
+            input_payload_to_chat_messages, output_guardrail_payload_from_chat_messages,
+            output_payload_from_check_payload, output_payload_to_chat_messages,
+        },
+        hooks::RequestContext,
     },
 };
+use zero_billing::MicroDollars;
+
+fn compute_cost(
+    usage: &Usage,
+    input_price_per_million: f64,
+    output_price_per_million: f64,
+) -> MicroDollars {
+    let input_tokens = usage.input_tokens.unwrap_or(0) as f64;
+    let output_tokens = usage.output_tokens.unwrap_or(0) as f64;
+    let dollars = (input_tokens * input_price_per_million
+        + output_tokens * output_price_per_million)
+        / 1_000_000.0;
+    MicroDollars::from_dollars(dollars)
+}
 
 pub(crate) struct ChatCompletionsAdapter;
 
@@ -44,6 +64,7 @@ fn openai_error_sse_event(message: String) -> SseEvent {
     )
 }
 
+#[async_trait]
 impl FormatHandlerAdapter for ChatCompletionsAdapter {
     type Format = OpenAIChatFormat;
     type Request = ChatCompletionRequest;
@@ -189,6 +210,98 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
 
     fn end_of_stream_event(saw_item: bool) -> Option<SseEvent> {
         saw_item.then(|| SseEvent::default().data("[DONE]"))
+    }
+
+    async fn handle_complete_response(
+        state: &AppState,
+        request_ctx: &mut RequestContext,
+        _lifecycle_state: &mut Self::LifecycleState,
+        _response: &mut Self::Response,
+        usage: &Usage,
+    ) -> Result<(), Self::Error> {
+        let (api_key_str, input_price, output_price) = {
+            let extensions = request_ctx.extensions().await;
+            let api_key = extensions.get::<ResourceEntry<ApiKey>>().ok_or_else(|| {
+                bridge_error(GatewayError::Internal(
+                    "missing api key in request extensions".into(),
+                ))
+            })?;
+            let model = extensions.get::<ResourceEntry<Model>>().ok_or_else(|| {
+                bridge_error(GatewayError::Internal(
+                    "missing model in request extensions".into(),
+                ))
+            })?;
+            (
+                api_key.key.clone(),
+                model.input_price_per_million,
+                model.output_price_per_million,
+            )
+        };
+
+        if let (Some(input_price), Some(output_price)) = (input_price, output_price) {
+            let cost = compute_cost(usage, input_price, output_price);
+            if cost > MicroDollars::ZERO {
+                let trace_id = uuid::Uuid::new_v4().to_string();
+                state
+                    .billing()
+                    .deduct(&api_key_str, cost, &trace_id, "chat completion")
+                    .await
+                    .map_err(ChatCompletionError::from)?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn handle_stream_success(
+        state: &AppState,
+        request_ctx: &mut RequestContext,
+        _lifecycle_state: Self::LifecycleState,
+        usage: Option<&Usage>,
+    ) -> Result<(), Self::Error> {
+        let usage = match usage {
+            Some(u) => u,
+            None => return Ok(()),
+        };
+
+        let (api_key_str, input_price, output_price) = {
+            let extensions = request_ctx.extensions().await;
+            let api_key = extensions.get::<ResourceEntry<ApiKey>>().ok_or_else(|| {
+                bridge_error(GatewayError::Internal(
+                    "missing api key in request extensions".into(),
+                ))
+            })?;
+            let model = extensions.get::<ResourceEntry<Model>>().ok_or_else(|| {
+                bridge_error(GatewayError::Internal(
+                    "missing model in request extensions".into(),
+                ))
+            })?;
+            (
+                api_key.key.clone(),
+                model.input_price_per_million,
+                model.output_price_per_million,
+            )
+        };
+
+        if let (Some(input_price), Some(output_price)) = (input_price, output_price) {
+            let cost = compute_cost(usage, input_price, output_price);
+            if cost > MicroDollars::ZERO {
+                let trace_id = uuid::Uuid::new_v4().to_string();
+                state
+                    .billing()
+                    .deduct(&api_key_str, cost, &trace_id, "chat completion (stream)")
+                    .await
+                    .map_err(ChatCompletionError::from)?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn handle_stream_failure(
+        _state: &AppState,
+        _request_ctx: &mut RequestContext,
+        _lifecycle_state: Self::LifecycleState,
+    ) -> Result<(), Self::Error> {
+        Ok(())
     }
 }
 

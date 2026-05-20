@@ -33,6 +33,14 @@ pub struct Model {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rate_limit: Option<RateLimit>,
+
+    /// USD per 1M input tokens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_price_per_million: Option<f64>,
+
+    /// USD per 1M output tokens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub output_price_per_million: Option<f64>,
 }
 
 impl Model {
