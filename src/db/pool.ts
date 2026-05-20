@@ -149,15 +149,23 @@ export async function seedAdminUser() {
   const password = process.env.ADMIN_PASSWORD;
   if (!email || !password) return;
 
-  const { rows } = await pgPool.query('SELECT 1 FROM users WHERE email = $1', [email]);
-  if (rows.length > 0) return;
-
   const { hashPassword } = await import('../lib/password.js');
   const { sha256hexShort } = await import('../lib/sha256.js');
   const agentId = `u_${sha256hexShort(`email:${email.toLowerCase().trim()}`)}`;
   const passwordHash = await hashPassword(password);
   const initialBalance = parseFloat(process.env.ADMIN_INITIAL_BALANCE || '100');
   const welcomeCents = parseInt(process.env.WELCOME_CREDIT_CENTS || '0', 10);
+
+  const { rows } = await pgPool.query('SELECT agent_id FROM users WHERE email = $1', [email]);
+  if (rows.length > 0) {
+    // User exists — always refresh password so admin can always log in
+    await pgPool.query(
+      `UPDATE users SET password_hash = $1, activated = TRUE WHERE agent_id = $2`,
+      [passwordHash, rows[0]!.agent_id],
+    );
+    console.log(`[db] Admin password refreshed: ${email}`);
+    return;
+  }
 
   await pgPool.query(
     `INSERT INTO users (agent_id, email, password_hash, balance_usd, balance_cents, activated)
