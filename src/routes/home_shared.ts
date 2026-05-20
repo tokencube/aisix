@@ -414,7 +414,8 @@ export const SHARED_CSS = /* css */ `
 }
 * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
 html { scroll-behavior:smooth; scroll-padding-top:60px; }
-body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background:var(--bg); color:var(--text); line-height:1.6; -webkit-font-smoothing:antialiased; padding-top:calc(var(--nav-h) + env(safe-area-inset-top, 0px)); padding-left:env(safe-area-inset-left, 0px); padding-right:env(safe-area-inset-right, 0px); overflow-x:hidden; max-width:100vw; touch-action:manipulation; overscroll-behavior-x:none; -webkit-overflow-scrolling:touch; }
+html { overflow-y:auto; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif; background:var(--bg); color:var(--text); line-height:1.6; -webkit-font-smoothing:antialiased; padding-top:calc(var(--nav-h) + env(safe-area-inset-top, 0px)); padding-left:env(safe-area-inset-left, 0px); padding-right:env(safe-area-inset-right, 0px); overflow-x:hidden; overflow-y:auto; max-width:100vw; touch-action:manipulation; overscroll-behavior-x:none; }
 
 nav { position:fixed; top:0; left:0; right:0; z-index:100; height:var(--nav-h); background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; padding:0 max(24px, env(safe-area-inset-right, 0px)) 0 max(24px, env(safe-area-inset-left, 0px)); padding-top:env(safe-area-inset-top, 0px); }
 nav .nav-brand { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; color:var(--text); text-decoration:none; letter-spacing:-0.3px; }
