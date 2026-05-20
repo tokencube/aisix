@@ -59,8 +59,8 @@ impl IntoResponse for AuthorizationError {
 
 #[fastrace::trace(name = "aisix.proxy.hook.authz")]
 pub async fn check(ctx: &mut RequestContext, model_name: String) -> Result<(), AuthorizationError> {
-    let model = match ctx.app_state().resources().models.get_by_name(&model_name) {
-        Some(model) => model,
+    let model = match ctx.app_state().resources().models.list().get(&model_name) {
+        Some(model) => model.clone(),
         None => {
             return Err(AuthorizationError::ModelNotFound(model_name.clone()));
         }
@@ -79,8 +79,8 @@ pub async fn check(ctx: &mut RequestContext, model_name: String) -> Result<(), A
         }
     };
 
-    // Check if API key has access to this model
-    if !api_key.allowed_models.contains(&model_name) {
+    // Check if API key has access to this model (wildcard "*" grants access to all)
+    if !api_key.allowed_models.iter().any(|m| m == "*" || m == &model_name) {
         return Err(AuthorizationError::AccessForbidden(model_name.clone()));
     }
 

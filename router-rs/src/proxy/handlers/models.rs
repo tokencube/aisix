@@ -68,10 +68,10 @@ pub async fn list_models(
             .models
             .list()
             .values()
-            .filter_map(|model| {
-                if api_key.allowed_models.iter().any(|m| m == "*" || m == &model.name || m == &model.model) {
+            .filter_map(|entry| {
+                if api_key.allowed_models.iter().any(|m| m == "*" || m == &entry.name || m == &entry.model) {
                     Some(Model {
-                        id: model.name.clone(),
+                        id: entry.id.clone(),
                         object: "model",
                         created,
                         owned_by: "apisix",
