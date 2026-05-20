@@ -14,6 +14,7 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
 COPY build.rs ./
+COPY migrations/ migrations/
 COPY crates/ crates/
 COPY --from=ui-builder /ui-dist crates/admin-ui/ui-dist
 RUN cargo build --locked --release
