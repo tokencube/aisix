@@ -69,7 +69,7 @@ pub async fn list_models(
             .list()
             .values()
             .filter_map(|model| {
-                if api_key.allowed_models.contains(&model.name) {
+                if api_key.allowed_models.iter().any(|m| m == "*" || m == &model.name || m == &model.model) {
                     Some(Model {
                         id: model.name.clone(),
                         object: "model",
