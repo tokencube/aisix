@@ -24,6 +24,8 @@ provider!(Xai {
     }
 });
 
+impl crate::traits::ProviderCapabilities for Xai {}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;

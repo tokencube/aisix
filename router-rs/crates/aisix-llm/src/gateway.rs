@@ -170,6 +170,140 @@ impl Gateway {
         transform.transform_embeddings_response(response_body)
     }
 
+    /// Typed image generation entry point.
+    #[fastrace::trace]
+    pub async fn image_generation(
+        &self,
+        request: &Value,
+        instance: &ProviderInstance,
+    ) -> Result<Value> {
+        let transform = instance.def.as_image_gen_transform().ok_or_else(|| {
+            GatewayError::ImageGenerationNotSupported {
+                provider: instance.def.name().to_string(),
+            }
+        })?;
+
+        let model = request
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let endpoint_path = transform.image_generation_endpoint_path(model);
+        let base_url = instance.effective_base_url()?;
+        let url = instance
+            .def
+            .build_url_for_endpoint(base_url.as_str(), endpoint_path.as_ref());
+        let headers = instance.build_headers()?;
+        let body = transform.transform_image_generation_request(request)?;
+        let request =
+            self.prepare_json_request(instance, Method::POST, url, headers, &body, false)?;
+
+        let response = self.send_request(request).await?;
+
+        if !response.status().is_success() {
+            return Err(provider_error(response, instance.def.name()).await);
+        }
+
+        let body: Value = response.json().await.map_err(GatewayError::Http)?;
+        transform.transform_image_generation_response(body)
+    }
+
+    /// Typed text-to-speech entry point. Returns raw audio bytes and content type.
+    #[fastrace::trace]
+    pub async fn tts_speech(
+        &self,
+        request: &Value,
+        instance: &ProviderInstance,
+    ) -> Result<(Bytes, String)> {
+        let transform = instance.def.as_tts_transform().ok_or_else(|| {
+            GatewayError::TtsNotSupported {
+                provider: instance.def.name().to_string(),
+            }
+        })?;
+
+        let model = request
+            .get("model")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let endpoint_path = transform.tts_endpoint_path(model);
+        let base_url = instance.effective_base_url()?;
+        let url = instance
+            .def
+            .build_url_for_endpoint(base_url.as_str(), endpoint_path.as_ref());
+        let headers = instance.build_headers()?;
+        let body = transform.transform_tts_request(request)?;
+        let request =
+            self.prepare_json_request(instance, Method::POST, url, headers, &body, false)?;
+
+        let response = self.send_request(request).await?;
+
+        if !response.status().is_success() {
+            return Err(provider_error(response, instance.def.name()).await);
+        }
+
+        let content_type = response
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned)
+            .unwrap_or_else(|| transform.tts_response_content_type().to_string());
+        let audio_bytes = response.bytes().await.map_err(GatewayError::Http)?;
+
+        Ok((audio_bytes, content_type))
+    }
+
+    /// Typed speech-to-text entry point. Accepts raw multipart body bytes.
+    #[fastrace::trace]
+    pub async fn stt_transcription(
+        &self,
+        multipart_body: Bytes,
+        content_type: &str,
+        instance: &ProviderInstance,
+    ) -> Result<Value> {
+        let transform = instance.def.as_stt_transform().ok_or_else(|| {
+            GatewayError::SttNotSupported {
+                provider: instance.def.name().to_string(),
+            }
+        })?;
+
+        let endpoint_path = transform.stt_endpoint_path("");
+        let base_url = instance.effective_base_url()?;
+        let url = instance
+            .def
+            .build_url_for_endpoint(base_url.as_str(), endpoint_path.as_ref());
+        let mut headers = instance.build_headers()?;
+        headers.insert(
+            CONTENT_TYPE,
+            http::HeaderValue::from_str(content_type)
+                .map_err(|e| GatewayError::Validation(e.to_string()))?,
+        );
+
+        let url = reqwest::Url::parse(&url).map_err(|error| {
+            GatewayError::Validation(format!(
+                "provider {} produced invalid stt url {}: {}",
+                instance.def.name(),
+                url,
+                error
+            ))
+        })?;
+
+        let prepared = instance.prepare_request(PreparedRequest {
+            method: Method::POST,
+            url,
+            headers,
+            body: multipart_body,
+            stream: false,
+        })?;
+
+        let response = self.send_request(prepared).await?;
+
+        if !response.status().is_success() {
+            return Err(provider_error(response, instance.def.name()).await);
+        }
+
+        let body: Value = response.json().await.map_err(GatewayError::Http)?;
+        transform.transform_stt_response(body)
+    }
+
     fn prepare_json_request(
         &self,
         instance: &ProviderInstance,

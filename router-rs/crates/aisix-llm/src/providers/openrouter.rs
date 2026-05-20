@@ -21,6 +21,8 @@ provider!(OpenRouter {
     auth: bearer,
 });
 
+impl crate::traits::ProviderCapabilities for OpenRouter {}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;

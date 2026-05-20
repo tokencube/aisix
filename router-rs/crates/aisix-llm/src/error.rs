@@ -32,6 +32,18 @@ pub enum GatewayError {
     #[error("embeddings not supported by provider {provider}")]
     EmbeddingsNotSupported { provider: String },
 
+    /// The provider does not implement image generation.
+    #[error("image generation not supported by provider {provider}")]
+    ImageGenerationNotSupported { provider: String },
+
+    /// The provider does not implement text-to-speech.
+    #[error("text-to-speech not supported by provider {provider}")]
+    TtsNotSupported { provider: String },
+
+    /// The provider does not implement speech-to-text.
+    #[error("speech-to-text not supported by provider {provider}")]
+    SttNotSupported { provider: String },
+
     /// Internal gateway or server-side configuration error.
     #[error("internal: {0}")]
     Internal(String),
@@ -76,9 +88,11 @@ impl GatewayError {
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
             Self::Provider { status, .. } => *status,
             Self::Http(_) | Self::Stream(_) => StatusCode::BAD_GATEWAY,
-            Self::NativeNotSupported { .. } | Self::EmbeddingsNotSupported { .. } => {
-                StatusCode::NOT_IMPLEMENTED
-            }
+            Self::NativeNotSupported { .. }
+            | Self::EmbeddingsNotSupported { .. }
+            | Self::ImageGenerationNotSupported { .. }
+            | Self::TtsNotSupported { .. }
+            | Self::SttNotSupported { .. } => StatusCode::NOT_IMPLEMENTED,
         }
     }
 }

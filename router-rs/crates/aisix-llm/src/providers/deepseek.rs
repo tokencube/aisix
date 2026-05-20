@@ -17,3 +17,21 @@ provider!(DeepSeek {
     base_url: "https://api.deepseek.com",
     auth: bearer,
 });
+
+impl crate::traits::ImageGenTransform for DeepSeek {}
+impl crate::traits::TtsTransform for DeepSeek {}
+impl crate::traits::SttTransform for DeepSeek {}
+
+impl crate::traits::ProviderCapabilities for DeepSeek {
+    fn as_image_gen_transform(&self) -> Option<&dyn crate::traits::ImageGenTransform> {
+        Some(self)
+    }
+
+    fn as_tts_transform(&self) -> Option<&dyn crate::traits::TtsTransform> {
+        Some(self)
+    }
+
+    fn as_stt_transform(&self) -> Option<&dyn crate::traits::SttTransform> {
+        Some(self)
+    }
+}

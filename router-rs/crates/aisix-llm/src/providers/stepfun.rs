@@ -27,6 +27,8 @@ provider!(StepFun {
     auth: bearer,
 });
 
+impl crate::traits::ProviderCapabilities for StepFun {}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;

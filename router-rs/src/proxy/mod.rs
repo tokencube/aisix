@@ -92,6 +92,18 @@ pub fn create_router(state: AppState) -> Result<Router> {
             post(handlers::format_handler::<handlers::responses::ResponsesAdapter>),
         )
         .route("/v1/embeddings", post(handlers::embeddings::embeddings))
+        .route(
+            "/v1/images/generations",
+            post(handlers::images::image_generation),
+        )
+        .route(
+            "/v1/audio/speech",
+            post(handlers::audio::tts_speech),
+        )
+        .route(
+            "/v1/audio/transcriptions",
+            post(handlers::audio::stt_transcription),
+        )
         .route("/v1/completions", post(handlers::completions::completions))
         .route("/v1/moderations", post(handlers::moderations::moderations))
         .route("/v1/auth/key", get(handlers::auth_key::auth_key))

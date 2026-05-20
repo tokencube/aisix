@@ -23,6 +23,8 @@ provider!(Mistral {
     }
 });
 
+impl crate::traits::ProviderCapabilities for Mistral {}
+
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;

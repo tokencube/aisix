@@ -1,8 +1,10 @@
+pub mod audio;
 pub mod auth_key;
 pub mod chat_completions;
 pub mod completions;
 pub mod credits;
 pub mod embeddings;
+pub mod images;
 mod format_handler;
 pub mod health;
 pub mod keys;

@@ -77,7 +77,6 @@ macro_rules! provider {
             provider!(@auth $($auth_kind)+);
         }
 
-        impl $crate::traits::ProviderCapabilities for $name {}
     };
 
     (

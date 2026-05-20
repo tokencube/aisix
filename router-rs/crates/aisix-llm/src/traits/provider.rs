@@ -305,17 +305,46 @@ pub trait EmbedTransform: Send + Sync + 'static {
     }
 }
 
-/// Placeholder trait for text-to-speech until multimodal traits arrive.
-#[allow(dead_code)]
-pub trait TtsTransform: Send + Sync + 'static {}
+/// Provider-specific image generation request and response conversion.
+pub trait ImageGenTransform: Send + Sync + 'static {
+    fn image_generation_endpoint_path(&self, _model: &str) -> Cow<'static, str> {
+        Cow::Borrowed("/v1/images/generations")
+    }
 
-/// Placeholder trait for speech-to-text until multimodal traits arrive.
-#[allow(dead_code)]
-pub trait SttTransform: Send + Sync + 'static {}
+    fn transform_image_generation_request(&self, request: &Value) -> Result<Value> {
+        Ok(request.clone())
+    }
 
-/// Placeholder trait for image generation until multimodal traits arrive.
-#[allow(dead_code)]
-pub trait ImageGenTransform: Send + Sync + 'static {}
+    fn transform_image_generation_response(&self, body: Value) -> Result<Value> {
+        Ok(body)
+    }
+}
+
+/// Provider-specific text-to-speech request and response conversion.
+pub trait TtsTransform: Send + Sync + 'static {
+    fn tts_endpoint_path(&self, _model: &str) -> Cow<'static, str> {
+        Cow::Borrowed("/v1/audio/speech")
+    }
+
+    fn transform_tts_request(&self, request: &Value) -> Result<Value> {
+        Ok(request.clone())
+    }
+
+    fn tts_response_content_type(&self) -> &'static str {
+        "audio/mpeg"
+    }
+}
+
+/// Provider-specific speech-to-text request and response conversion.
+pub trait SttTransform: Send + Sync + 'static {
+    fn stt_endpoint_path(&self, _model: &str) -> Cow<'static, str> {
+        Cow::Borrowed("/v1/audio/transcriptions")
+    }
+
+    fn transform_stt_response(&self, body: Value) -> Result<Value> {
+        Ok(body)
+    }
+}
 
 #[cfg(test)]
 mod tests {
