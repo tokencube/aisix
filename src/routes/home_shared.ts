@@ -532,6 +532,16 @@ a:hover { color:var(--accent-hover); }
 	.provider-wall { max-width:800px; margin:24px auto 0 auto; text-align:center; }
 	.provider-wall span { display:inline-block; padding:4px 12px; margin:3px; background:var(--surface); border:1px solid var(--border); border-radius:4px; font-size:12px; color:var(--text-dim); }
 
+	.cn-stars { max-width:800px; margin:32px auto 0 auto; }
+	.cn-stars h2 { font-size:14px; font-weight:600; margin-bottom:12px; color:var(--text); text-align:center; }
+	.cn-stars-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+	@media (max-width:768px) { .cn-stars-grid { grid-template-columns:repeat(2,1fr); } }
+	@media (max-width:480px) { .cn-stars-grid { grid-template-columns:1fr; } }
+	.cn-star-card { display:block; padding:14px 16px; background:var(--surface); border:1px solid var(--border); border-radius:8px; text-decoration:none; transition:border-color 0.15s,box-shadow 0.15s; }
+	.cn-star-card:hover { border-color:var(--accent); box-shadow:0 2px 12px rgba(0,0,0,0.06); }
+	.cn-star-name { font-size:14px; font-weight:600; color:var(--text); margin-bottom:4px; }
+	.cn-star-desc { font-size:12px; color:var(--text-dim); }
+
 	footer { border-top:1px solid var(--border); margin-top:48px; padding:40px 24px 24px; background:var(--surface); }
 	.footer-grid { max-width:1120px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr); gap:32px; }
 	@media (max-width:768px) { .footer-grid { grid-template-columns:repeat(2,1fr); } }

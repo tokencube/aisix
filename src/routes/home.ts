@@ -6,8 +6,16 @@ import { Lang, t, tCall, SHARED_CSS, renderNav, renderAuthModal, renderSharedJS,
 export const homeRoutes = new Hono();
 
 const TOP_PROVIDERS = [
-  'DeepSeek', 'Anthropic', 'OpenAI', 'Google', 'Meta', 'Mistral', 'Moonshot',
-  'Qwen', 'xAI', 'Cohere', 'AI21', 'Nous', '01.AI',
+  'DeepSeek', 'Qwen', 'Moonshot', '01.AI', 'ZhipuAI', 'ByteDance',
+  'MiniMax', 'Tencent', 'Baidu', 'Anthropic', 'OpenAI', 'Google',
+  'Meta', 'Mistral', 'xAI', 'Cohere',
+];
+
+const CN_STARS = [
+  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', descZh: '满血推理旗舰', descEn: 'Full Reasoning Flagship' },
+  { id: 'moonshotai/kimi-k2.6', name: 'Kimi K2.6', descZh: '多模态长上下文', descEn: 'Multimodal Long Context' },
+  { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', descZh: '极速高性价比', descEn: 'Fast & Affordable' },
+  { id: 'qwen/qwen3.6-plus', name: 'Qwen 3.6 Plus', descZh: '阿里通用旗舰', descEn: 'Alibaba General Flagship' },
 ];
 
 function renderHomeJS(lang: Lang): string {
@@ -58,6 +66,17 @@ ${renderAuthModal(lang, config.emailOtpEnabled)}
       <div class="stat-item"><div class="stat-number">${providerCount}</div><div class="stat-desc">${lang === 'zh' ? '提供商' : 'Providers'}</div></div>
       <div class="stat-item"><div class="stat-number">1M</div><div class="stat-desc">${ctxLabel}</div></div>
       <div class="stat-item"><div class="stat-number">Free</div><div class="stat-desc">${freeLabel}</div></div>
+    </div>
+    <div class="cn-stars">
+      <h2>${lang === 'zh' ? '中国开源大模型' : 'Chinese Open-Source AI'}</h2>
+      <div class="cn-stars-grid">
+        ${CN_STARS.map(m => `
+          <a href="/model/${m.id}" class="cn-star-card">
+            <div class="cn-star-name">${m.name}</div>
+            <div class="cn-star-desc">${lang === 'zh' ? m.descZh : m.descEn}</div>
+          </a>
+        `).join('')}
+      </div>
     </div>
     <div class="provider-wall">
       ${TOP_PROVIDERS.map(p => `<span>${p}</span>`).join('')}
