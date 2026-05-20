@@ -1,8 +1,7 @@
 {
   "deepseek-v4-pro": {
     "providers": [
-      { "name": "cf-aigw", "weight": 70 },
-      { "name": "openrouter", "weight": 30 }
+      { "name": "cf-aigw", "weight": 100 }
     ],
     "upstream_model_id": "deepseek/deepseek-v4-pro",
     "supports_reasoning": true,
@@ -11,8 +10,7 @@
   },
   "deepseek-v4-flash": {
     "providers": [
-      { "name": "cf-aigw", "weight": 70 },
-      { "name": "openrouter", "weight": 30 }
+      { "name": "cf-aigw", "weight": 100 }
     ],
     "upstream_model_id": "deepseek/deepseek-v4-flash",
     "fallback_model": "deepseek-chat-direct",
@@ -35,8 +33,7 @@
   },
   "deepseek-chat": {
     "providers": [
-      { "name": "cf-aigw", "weight": 70 },
-      { "name": "openrouter", "weight": 30 }
+      { "name": "cf-aigw", "weight": 100 }
     ],
     "upstream_model_id": "deepseek/deepseek-v4-flash",
     "description": "DeepSeek Chat → V4 Flash. Load balanced across CF AI Gateway + OpenRouter. Fast chat model without reasoning.",
