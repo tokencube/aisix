@@ -1,11 +1,11 @@
-# Stage 1: Build UI
+# Stage 1: Build admin UI
 FROM node:lts-slim AS ui-builder
 RUN corepack enable pnpm
 WORKDIR /app
-COPY ui/package.json ui/pnpm-lock.yaml ui/
-RUN cd ui && pnpm install --frozen-lockfile
-COPY ui/ ui/
-RUN cd ui && pnpm build
+COPY crates/admin-ui/ui/package.json crates/admin-ui/ui/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY crates/admin-ui/ui/ ./
+RUN pnpm build
 
 # Stage 2: Build Rust binary
 FROM rust:bookworm AS builder
@@ -14,7 +14,8 @@ WORKDIR /app
 COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
 COPY build.rs ./
-COPY --from=ui-builder /app/ui/dist ui/dist
+COPY crates/ crates/
+COPY --from=ui-builder /app/dist crates/admin-ui/ui-dist
 RUN cargo build --locked --release
 
 # Stage 3: Runtime (Google Distroless — minimal CVE surface)
