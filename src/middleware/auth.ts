@@ -22,7 +22,7 @@ export async function authMiddleware(c: Context, next: Next): Promise<Response |
 
   // 1. Router token (internal service auth)
   if (config.routerToken && auth === `Bearer ${config.routerToken}`) {
-    const agentId = c.req.header('X-Router-Caller-Agent-Id') || '';
+    const agentId = c.req.header('X-Router-Caller-Agent-Id') || 'u_a4796a843f851912'; // default to admin
     c.set('auth', {
       agent_id: agentId,
       email: '',

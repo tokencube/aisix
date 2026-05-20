@@ -231,3 +231,165 @@ apiKeyRoutes.delete('/apikeys/:hash', async (c) => {
     return c.json({ error: { message: 'Failed to revoke API key', code: 500 } }, 500);
   }
 });
+
+// ═══════════════════════════════════════════════════════════════
+// OpenRouter-compatible /v1/keys routes
+// ═══════════════════════════════════════════════════════════════
+
+// GET /v1/keys — list all keys (OpenRouter format)
+apiKeyRoutes.get('/keys', async (c) => {
+  const agentId = getCallerAgentId(c);
+  if (!agentId) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  try {
+    const { rows } = await pgPool.query<ApiKeyRow>(
+      `SELECT key_hash, key_prefix, agent_id, label, scopes, created_at, last_used_at, spend_limit_usd, revoked_at
+       FROM api_keys WHERE agent_id = $1 AND revoked_at IS NULL
+       ORDER BY created_at DESC`,
+      [agentId],
+    );
+
+    return c.json({
+      data: rows.map((r) => ({
+        id: r.key_hash.slice(0, 16),
+        key: r.key_prefix + '...',
+        label: r.label,
+        scopes: r.scopes,
+        created_at: r.created_at,
+        last_used_at: r.last_used_at,
+        limit: 1000,
+        limit_remaining: 1000,
+        usage: 0,
+        spending_limit_usd: r.spend_limit_usd || 0,
+        is_provisioning_key: false,
+        disabled: false,
+        rate_limit: { requests: 1000, interval: '1d' },
+      })),
+    });
+  } catch (err) {
+    logger.error(`keys list failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to list keys', code: 500 } }, 500);
+  }
+});
+
+// POST /v1/keys — create a new key (OpenRouter format)
+apiKeyRoutes.post('/keys', async (c) => {
+  const agentId = getCallerAgentId(c);
+  if (!agentId) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  let body: { label?: string; scopes?: string[]; limit?: number; name?: string };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: { message: 'Invalid JSON', code: 400 } }, 400);
+  }
+
+  const label = (body.label || body.name || 'default').slice(0, 128);
+  const scopes = body.scopes?.length ? body.scopes : ['chat:completions'];
+  const limit = body.limit && body.limit > 0 ? body.limit : 1000;
+
+  const secret = randomBytes(32);
+  const apikey = `zb_${bytesToHex(secret)}`;
+  const keyHash = sha256hex(apikey);
+  const keyPrefix = apikey.slice(0, 10);
+
+  try {
+    await pgPool.query(
+      `INSERT INTO api_keys (key_hash, key_prefix, agent_id, label, scopes)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [keyHash, keyPrefix, agentId, label, scopes],
+    );
+
+    return c.json({
+      data: {
+        id: keyHash.slice(0, 16),
+        key: apikey, // Full key — returned exactly once
+        label,
+        scopes,
+        created_at: new Date().toISOString(),
+        limit,
+        limit_remaining: limit,
+        usage: 0,
+        is_provisioning_key: false,
+        disabled: false,
+        rate_limit: { requests: limit, interval: '1d' },
+      },
+    });
+  } catch (err) {
+    logger.error(`key create failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to create key', code: 500 } }, 500);
+  }
+});
+
+// GET /v1/keys/:key_id — get key by ID (OpenRouter format)
+apiKeyRoutes.get('/keys/:key_id', async (c) => {
+  const keyId = c.req.param('key_id');
+  const agentId = getCallerAgentId(c);
+  if (!agentId) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  try {
+    const { rows } = await pgPool.query<ApiKeyRow>(
+      `SELECT key_hash, key_prefix, agent_id, label, scopes, created_at, last_used_at, spend_limit_usd, revoked_at
+       FROM api_keys WHERE key_hash LIKE $1 AND agent_id = $2 AND revoked_at IS NULL`,
+      [`${keyId}%`, agentId],
+    );
+
+    if (!rows[0]) {
+      return c.json({ error: { message: 'Key not found', code: 404 } }, 404);
+    }
+
+    const r = rows[0];
+    return c.json({
+      data: {
+        id: r.key_hash.slice(0, 16),
+        key: r.key_prefix + '...',
+        label: r.label,
+        scopes: r.scopes,
+        created_at: r.created_at,
+        last_used_at: r.last_used_at,
+        limit: 1000,
+        limit_remaining: 1000,
+        usage: 0,
+        spending_limit_usd: r.spend_limit_usd || 0,
+        is_provisioning_key: false,
+        disabled: false,
+        rate_limit: { requests: 1000, interval: '1d' },
+      },
+    });
+  } catch (err) {
+    logger.error(`keys get failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to fetch key', code: 500 } }, 500);
+  }
+});
+
+// DELETE /v1/keys/:key_id — revoke a key (OpenRouter format)
+apiKeyRoutes.delete('/keys/:key_id', async (c) => {
+  const keyId = c.req.param('key_id');
+  const agentId = getCallerAgentId(c);
+  if (!agentId) {
+    return c.json({ error: { message: 'Unauthorized', code: 401 } }, 401);
+  }
+
+  try {
+    const { rowCount } = await pgPool.query(
+      `UPDATE api_keys SET revoked_at = NOW()
+       WHERE key_hash LIKE $1 AND agent_id = $2 AND revoked_at IS NULL`,
+      [`${keyId}%`, agentId],
+    );
+
+    if ((rowCount ?? 0) === 0) {
+      return c.json({ error: { message: 'Key not found or already revoked', code: 404 } }, 404);
+    }
+
+    return c.json({ data: { success: true } });
+  } catch (err) {
+    logger.error(`key revoke failed: ${String(err)}`);
+    return c.json({ error: { message: 'Failed to revoke key', code: 500 } }, 500);
+  }
+});
