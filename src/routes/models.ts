@@ -131,6 +131,7 @@ function filterBySearch(models: ModelEntry[], q: string): ModelEntry[] {
 
 modelRoutes.get('/models', async (c) => {
   await setRateLimitHeaders(c);
+  c.header('Cache-Control', 'public, max-age=3600, s-maxage=86400');
   const search = c.req.query('search') || '';
   const limit = Math.min(10000, Math.max(1, parseInt(c.req.query('limit') || '100', 10)));
   const offset = Math.max(0, parseInt(c.req.query('offset') || '0', 10));
@@ -368,6 +369,7 @@ const liveModelCache = new Map<string, ModelEntry>();
 // Wildcard route catches both single-segment (deepseek-v4-pro) and
 // multi-segment (openai/gpt-4.1, anthropic/claude-sonnet-4.6) model IDs.
 modelRoutes.get('/models/*', async (c) => {
+  c.header('Cache-Control', 'public, max-age=3600, s-maxage=86400');
   const prefix = '/models/';
   const modelId = c.req.path.slice(c.req.path.indexOf(prefix) + prefix.length);
   if (!modelId) return c.json({ error: { message: 'Model ID required', code: 400 } }, 400);
