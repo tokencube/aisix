@@ -100,11 +100,16 @@ pub async fn run_with_provider(
             .context("failed to build default gateway provider registry")?,
     ));
 
+    let billing = db::billing::create_billing_provider(&config.database)
+        .await
+        .context("failed to create billing provider")?;
+
     let proxy_router = proxy::create_router(proxy::AppState::new(
         config.clone(),
         resources.clone(),
         gateway,
         message_history_storage,
+        billing,
     ))
     .context("failed to create proxy router")?;
 

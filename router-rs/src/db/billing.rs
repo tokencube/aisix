@@ -1,0 +1,660 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use sqlx::{Row, postgres::PgPool};
+use uuid::Uuid;
+use zero_billing::{
+    BillingError, BillingProvider, MicroDollars, Transaction, TransactionKind, Voucher,
+};
+
+use crate::config::Database;
+
+/// Create a billing provider.
+///
+/// Returns a PostgreSQL-backed implementation when `database.url` is
+/// non-empty; falls back to an in-memory implementation otherwise.
+pub(crate) async fn create_billing_provider(
+    database: &Database,
+) -> anyhow::Result<Arc<dyn BillingProvider>> {
+    if database.url.is_empty() {
+        return Ok(Arc::new(InMemoryBillingProvider::default()));
+    }
+
+    let pool = Arc::new(super::create_pool(database).await?);
+    super::run_migrations(&pool).await?;
+    Ok(Arc::new(PgBillingProvider::new(pool)))
+}
+
+/// PostgreSQL-backed billing provider.
+#[derive(Debug, Clone)]
+pub(crate) struct PgBillingProvider {
+    pool: Arc<PgPool>,
+}
+
+impl PgBillingProvider {
+    pub fn new(pool: Arc<PgPool>) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl BillingProvider for PgBillingProvider {
+    async fn get_balance(&self, agent_pubkey: &str) -> Result<MicroDollars, BillingError> {
+        let row = sqlx::query(
+            "SELECT COALESCE(SUM(amount), 0)::bigint AS balance \
+             FROM billing_transactions WHERE agent_pubkey = $1",
+        )
+        .bind(agent_pubkey)
+        .fetch_one(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("get_balance: {e}")))?;
+
+        let balance: i64 = row.get("balance");
+        Ok(MicroDollars(balance))
+    }
+
+    async fn deduct(
+        &self,
+        agent_pubkey: &str,
+        amount: MicroDollars,
+        trace_id: &str,
+        description: &str,
+    ) -> Result<Transaction, BillingError> {
+        let balance = self.get_balance(agent_pubkey).await?;
+        if balance < amount {
+            return Err(BillingError::InsufficientBalance {
+                needed: amount,
+                have: balance,
+            });
+        }
+
+        let balance_after = MicroDollars(balance.0 - amount.0);
+        let now_ms = current_time_ms();
+
+        let id = Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO billing_transactions \
+             (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(&id)
+        .bind(agent_pubkey)
+        .bind("llm_call")
+        .bind(-amount.0)
+        .bind(balance_after.0)
+        .bind(trace_id)
+        .bind(now_ms)
+        .bind(description)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("deduct: {e}")))?;
+
+        Ok(Transaction {
+            id,
+            agent_pubkey: agent_pubkey.into(),
+            kind: TransactionKind::LlmCall,
+            amount: MicroDollars(-amount.0),
+            balance_after,
+            trace_id: Some(trace_id.into()),
+            created_at_ms: now_ms,
+            description: description.into(),
+        })
+    }
+
+    async fn refund(
+        &self,
+        agent_pubkey: &str,
+        amount: MicroDollars,
+        trace_id: &str,
+        reason: &str,
+    ) -> Result<Transaction, BillingError> {
+        let balance = self.get_balance(agent_pubkey).await?;
+        let balance_after = MicroDollars(balance.0 + amount.0);
+        let now_ms = current_time_ms();
+
+        let id = Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO billing_transactions \
+             (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(&id)
+        .bind(agent_pubkey)
+        .bind("refund")
+        .bind(amount.0)
+        .bind(balance_after.0)
+        .bind(trace_id)
+        .bind(now_ms)
+        .bind(reason)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("refund: {e}")))?;
+
+        Ok(Transaction {
+            id,
+            agent_pubkey: agent_pubkey.into(),
+            kind: TransactionKind::Refund,
+            amount,
+            balance_after,
+            trace_id: Some(trace_id.into()),
+            created_at_ms: now_ms,
+            description: reason.into(),
+        })
+    }
+
+    async fn get_ledger(
+        &self,
+        agent_pubkey: &str,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<Transaction>, BillingError> {
+        let rows = sqlx::query(
+            "SELECT id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description \
+             FROM billing_transactions WHERE agent_pubkey = $1 \
+             ORDER BY created_at_ms DESC LIMIT $2 OFFSET $3",
+        )
+        .bind(agent_pubkey)
+        .bind(limit as i64)
+        .bind(offset as i64)
+        .fetch_all(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("get_ledger: {e}")))?;
+
+        rows.iter()
+            .map(|row| {
+                let kind_str: String = row.get("kind");
+                let kind = match kind_str.as_str() {
+                    "top_up" => TransactionKind::TopUp,
+                    "voucher" => TransactionKind::Voucher,
+                    "llm_call" => TransactionKind::LlmCall,
+                    "refund" => TransactionKind::Refund,
+                    "adjustment" => TransactionKind::Adjustment,
+                    "promotional" => TransactionKind::Promotional,
+                    _ => TransactionKind::LlmCall,
+                };
+                let amount: i64 = row.get("amount");
+                let balance_after: i64 = row.get("balance_after");
+                Ok(Transaction {
+                    id: row.get("id"),
+                    agent_pubkey: row.get("agent_pubkey"),
+                    kind,
+                    amount: MicroDollars(amount),
+                    balance_after: MicroDollars(balance_after),
+                    trace_id: row.get("trace_id"),
+                    created_at_ms: row.get("created_at_ms"),
+                    description: row.get("description"),
+                })
+            })
+            .collect()
+    }
+
+    async fn redeem_voucher(
+        &self,
+        agent_pubkey: &str,
+        code: &str,
+    ) -> Result<Transaction, BillingError> {
+        let row = sqlx::query(
+            "SELECT amount, redeemed, max_redemptions, redemption_count, expires_at_ms \
+             FROM billing_vouchers WHERE code = $1",
+        )
+        .bind(code)
+        .fetch_optional(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("redeem_voucher: {e}")))?;
+
+        let row = row.ok_or_else(|| BillingError::VoucherError {
+            code: code.into(),
+            reason: "not found".into(),
+        })?;
+
+        let redeemed: bool = row.get("redeemed");
+        if redeemed {
+            return Err(BillingError::VoucherError {
+                code: code.into(),
+                reason: "already redeemed".into(),
+            });
+        }
+
+        let max_redemptions: i32 = row.get("max_redemptions");
+        let redemption_count: i32 = row.get("redemption_count");
+        if max_redemptions > 0 && redemption_count >= max_redemptions {
+            return Err(BillingError::VoucherError {
+                code: code.into(),
+                reason: "max redemptions reached".into(),
+            });
+        }
+
+        let expires_at_ms: i64 = row.get("expires_at_ms");
+        let now_ms = current_time_ms();
+        if expires_at_ms > 0 && now_ms > expires_at_ms {
+            return Err(BillingError::VoucherError {
+                code: code.into(),
+                reason: "expired".into(),
+            });
+        }
+
+        let amount: i64 = row.get("amount");
+        let amount = MicroDollars(amount);
+
+        sqlx::query(
+            "UPDATE billing_vouchers SET redeemed = TRUE, redeemed_by = $1, \
+             redemption_count = redemption_count + 1 WHERE code = $2",
+        )
+        .bind(agent_pubkey)
+        .bind(code)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("redeem_voucher update: {e}")))?;
+
+        let balance = self.get_balance(agent_pubkey).await?;
+        let balance_after = MicroDollars(balance.0 + amount.0);
+
+        let id = Uuid::new_v4().to_string();
+        let description = format!("Redeemed voucher {code}");
+        sqlx::query(
+            "INSERT INTO billing_transactions \
+             (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(&id)
+        .bind(agent_pubkey)
+        .bind("voucher")
+        .bind(amount.0)
+        .bind(balance_after.0)
+        .bind::<Option<String>>(None)
+        .bind(now_ms)
+        .bind(&description)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("redeem_voucher insert: {e}")))?;
+
+        Ok(Transaction {
+            id,
+            agent_pubkey: agent_pubkey.into(),
+            kind: TransactionKind::Voucher,
+            amount,
+            balance_after,
+            trace_id: None,
+            created_at_ms: now_ms,
+            description,
+        })
+    }
+
+    async fn create_voucher(
+        &self,
+        amount: MicroDollars,
+        max_redemptions: u32,
+        expires_at_ms: i64,
+    ) -> Result<Voucher, BillingError> {
+        let code = format!("VOUCH-{}", Uuid::new_v4().to_string().split('-').next().unwrap_or("0000").to_uppercase());
+
+        sqlx::query(
+            "INSERT INTO billing_vouchers \
+             (code, amount, max_redemptions, expires_at_ms) \
+             VALUES ($1, $2, $3, $4)",
+        )
+        .bind(&code)
+        .bind(amount.0)
+        .bind(max_redemptions as i32)
+        .bind(expires_at_ms)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("create_voucher: {e}")))?;
+
+        Ok(Voucher {
+            code,
+            amount,
+            redeemed: false,
+            redeemed_by: None,
+            expires_at_ms,
+            max_redemptions,
+            redemption_count: 0,
+        })
+    }
+
+    async fn create_checkout_session(
+        &self,
+        _agent_pubkey: &str,
+        _amount_usd: f64,
+        _success_url: &str,
+        _cancel_url: &str,
+    ) -> Result<String, BillingError> {
+        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+    }
+
+    async fn handle_stripe_webhook(
+        &self,
+        _payload: &[u8],
+        _signature: &str,
+    ) -> Result<(), BillingError> {
+        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+    }
+}
+
+/// In-memory billing provider for tests and local runs without a database.
+#[derive(Debug, Default)]
+pub(crate) struct InMemoryBillingProvider {
+    transactions: tokio::sync::RwLock<Vec<Transaction>>,
+    vouchers: tokio::sync::RwLock<Vec<Voucher>>,
+}
+
+#[async_trait]
+impl BillingProvider for InMemoryBillingProvider {
+    async fn get_balance(&self, agent_pubkey: &str) -> Result<MicroDollars, BillingError> {
+        let txs = self.transactions.read().await;
+        let balance: i64 = txs
+            .iter()
+            .filter(|t| t.agent_pubkey == agent_pubkey)
+            .map(|t| t.amount.0)
+            .sum();
+        Ok(MicroDollars(balance))
+    }
+
+    async fn deduct(
+        &self,
+        agent_pubkey: &str,
+        amount: MicroDollars,
+        trace_id: &str,
+        description: &str,
+    ) -> Result<Transaction, BillingError> {
+        let balance = self.get_balance(agent_pubkey).await?;
+        if balance < amount {
+            return Err(BillingError::InsufficientBalance {
+                needed: amount,
+                have: balance,
+            });
+        }
+        let balance_after = MicroDollars(balance.0 - amount.0);
+        let tx = Transaction {
+            id: Uuid::new_v4().to_string(),
+            agent_pubkey: agent_pubkey.into(),
+            kind: TransactionKind::LlmCall,
+            amount: MicroDollars(-amount.0),
+            balance_after,
+            trace_id: Some(trace_id.into()),
+            created_at_ms: current_time_ms(),
+            description: description.into(),
+        };
+        self.transactions.write().await.push(tx.clone());
+        Ok(tx)
+    }
+
+    async fn refund(
+        &self,
+        agent_pubkey: &str,
+        amount: MicroDollars,
+        trace_id: &str,
+        reason: &str,
+    ) -> Result<Transaction, BillingError> {
+        let balance = self.get_balance(agent_pubkey).await?;
+        let balance_after = MicroDollars(balance.0 + amount.0);
+        let tx = Transaction {
+            id: Uuid::new_v4().to_string(),
+            agent_pubkey: agent_pubkey.into(),
+            kind: TransactionKind::Refund,
+            amount,
+            balance_after,
+            trace_id: Some(trace_id.into()),
+            created_at_ms: current_time_ms(),
+            description: reason.into(),
+        };
+        self.transactions.write().await.push(tx.clone());
+        Ok(tx)
+    }
+
+    async fn get_ledger(
+        &self,
+        agent_pubkey: &str,
+        limit: u32,
+        offset: u32,
+    ) -> Result<Vec<Transaction>, BillingError> {
+        let txs = self.transactions.read().await;
+        let mut filtered: Vec<Transaction> = txs
+            .iter()
+            .filter(|t| t.agent_pubkey == agent_pubkey)
+            .cloned()
+            .collect();
+        filtered.sort_by(|a, b| b.created_at_ms.cmp(&a.created_at_ms));
+        Ok(filtered
+            .into_iter()
+            .skip(offset as usize)
+            .take(limit as usize)
+            .collect())
+    }
+
+    async fn redeem_voucher(
+        &self,
+        agent_pubkey: &str,
+        code: &str,
+    ) -> Result<Transaction, BillingError> {
+        let mut vouchers = self.vouchers.write().await;
+        let v = vouchers
+            .iter_mut()
+            .find(|v| v.code == code)
+            .ok_or_else(|| BillingError::VoucherError {
+                code: code.into(),
+                reason: "not found".into(),
+            })?;
+        if v.redeemed {
+            return Err(BillingError::VoucherError {
+                code: code.into(),
+                reason: "already redeemed".into(),
+            });
+        }
+        let now = current_time_ms();
+        if v.expires_at_ms > 0 && now > v.expires_at_ms {
+            return Err(BillingError::VoucherError {
+                code: code.into(),
+                reason: "expired".into(),
+            });
+        }
+        v.redeemed = true;
+        v.redeemed_by = Some(agent_pubkey.into());
+        v.redemption_count += 1;
+
+        let balance = self.get_balance(agent_pubkey).await?;
+        let balance_after = MicroDollars(balance.0 + v.amount.0);
+        let tx = Transaction {
+            id: Uuid::new_v4().to_string(),
+            agent_pubkey: agent_pubkey.into(),
+            kind: TransactionKind::Voucher,
+            amount: v.amount,
+            balance_after,
+            trace_id: None,
+            created_at_ms: now,
+            description: format!("Redeemed voucher {code}"),
+        };
+        self.transactions.write().await.push(tx.clone());
+        Ok(tx)
+    }
+
+    async fn create_voucher(
+        &self,
+        amount: MicroDollars,
+        max_redemptions: u32,
+        expires_at_ms: i64,
+    ) -> Result<Voucher, BillingError> {
+        let code = format!(
+            "VOUCH-{}",
+            Uuid::new_v4()
+                .to_string()
+                .split('-')
+                .next()
+                .unwrap_or("0000")
+                .to_uppercase()
+        );
+        let v = Voucher {
+            code,
+            amount,
+            redeemed: false,
+            redeemed_by: None,
+            expires_at_ms,
+            max_redemptions,
+            redemption_count: 0,
+        };
+        self.vouchers.write().await.push(v.clone());
+        Ok(v)
+    }
+
+    async fn create_checkout_session(
+        &self,
+        _agent_pubkey: &str,
+        _amount_usd: f64,
+        _success_url: &str,
+        _cancel_url: &str,
+    ) -> Result<String, BillingError> {
+        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+    }
+
+    async fn handle_stripe_webhook(
+        &self,
+        _payload: &[u8],
+        _signature: &str,
+    ) -> Result<(), BillingError> {
+        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+    }
+}
+
+fn current_time_ms() -> i64 {
+    use std::time::SystemTime;
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn in_memory_deduct_and_balance() {
+        let provider = InMemoryBillingProvider::default();
+        let tx = provider
+            .deduct("agent_1", MicroDollars::from_dollars(0.50), "trace_1", "test call")
+            .await;
+        assert!(tx.is_err()); // No balance
+
+        // Top up
+        provider
+            .transactions
+            .write()
+            .await
+            .push(Transaction {
+                id: "topup_1".into(),
+                agent_pubkey: "agent_1".into(),
+                kind: TransactionKind::TopUp,
+                amount: MicroDollars::from_dollars(10.0),
+                balance_after: MicroDollars::from_dollars(10.0),
+                trace_id: None,
+                created_at_ms: 1,
+                description: "initial top-up".into(),
+            });
+
+        let balance = provider.get_balance("agent_1").await.unwrap();
+        assert_eq!(balance, MicroDollars::from_dollars(10.0));
+
+        let tx = provider
+            .deduct("agent_1", MicroDollars::from_dollars(0.50), "trace_1", "test call")
+            .await
+            .unwrap();
+        assert_eq!(tx.kind, TransactionKind::LlmCall);
+        assert_eq!(tx.balance_after, MicroDollars::from_dollars(9.50));
+
+        let balance = provider.get_balance("agent_1").await.unwrap();
+        assert_eq!(balance, MicroDollars::from_dollars(9.50));
+    }
+
+    #[tokio::test]
+    async fn in_memory_insufficient_balance() {
+        let provider = InMemoryBillingProvider::default();
+        let result = provider
+            .deduct("agent_x", MicroDollars::from_dollars(5.0), "trace_x", "call")
+            .await;
+        assert!(result.is_err());
+        match result.unwrap_err() {
+            BillingError::InsufficientBalance { needed, have } => {
+                assert_eq!(needed, MicroDollars::from_dollars(5.0));
+                assert_eq!(have, MicroDollars::ZERO);
+            }
+            _ => panic!("expected InsufficientBalance"),
+        }
+    }
+
+    #[tokio::test]
+    async fn in_memory_refund() {
+        let provider = InMemoryBillingProvider::default();
+        provider
+            .transactions
+            .write()
+            .await
+            .push(Transaction {
+                id: "topup".into(),
+                agent_pubkey: "agent_1".into(),
+                kind: TransactionKind::TopUp,
+                amount: MicroDollars::from_dollars(5.0),
+                balance_after: MicroDollars::from_dollars(5.0),
+                trace_id: None,
+                created_at_ms: 1,
+                description: "top-up".into(),
+            });
+
+        let tx = provider
+            .refund(
+                "agent_1",
+                MicroDollars::from_dollars(1.0),
+                "trace_x",
+                "failed call",
+            )
+            .await
+            .unwrap();
+        assert_eq!(tx.kind, TransactionKind::Refund);
+        assert_eq!(tx.balance_after, MicroDollars::from_dollars(6.0));
+    }
+
+    #[tokio::test]
+    async fn in_memory_create_and_redeem_voucher() {
+        let provider = InMemoryBillingProvider::default();
+        let v = provider
+            .create_voucher(MicroDollars::from_dollars(5.0), 1, 0)
+            .await
+            .unwrap();
+        assert!(!v.redeemed);
+
+        let tx = provider
+            .redeem_voucher("agent_1", &v.code)
+            .await
+            .unwrap();
+        assert_eq!(tx.kind, TransactionKind::Voucher);
+        assert_eq!(tx.amount, MicroDollars::from_dollars(5.0));
+
+        // Second redeem fails
+        let result = provider.redeem_voucher("agent_2", &v.code).await;
+        assert!(result.is_err());
+    }
+
+    #[tokio::test]
+    async fn in_memory_get_ledger() {
+        let provider = InMemoryBillingProvider::default();
+        for i in 0..5 {
+            provider
+                .transactions
+                .write()
+                .await
+                .push(Transaction {
+                    id: format!("tx_{i}"),
+                    agent_pubkey: "agent_1".into(),
+                    kind: TransactionKind::LlmCall,
+                    amount: MicroDollars(-1),
+                    balance_after: MicroDollars(0),
+                    trace_id: Some(format!("trace_{i}")),
+                    created_at_ms: i,
+                    description: format!("call {i}"),
+                });
+        }
+
+        let ledger = provider.get_ledger("agent_1", 3, 0).await.unwrap();
+        assert_eq!(ledger.len(), 3);
+        assert_eq!(ledger[0].id, "tx_4"); // Newest first
+    }
+}

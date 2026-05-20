@@ -22,6 +22,7 @@ use crate::{
     config::{Config, entities::ResourceRegistry},
     gateway::Gateway,
 };
+use zero_billing::BillingProvider;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -30,6 +31,7 @@ pub struct AppState {
     resources: Arc<ResourceRegistry>,
     gateway: Arc<Gateway>,
     message_history_storage: Arc<dyn MessageHistoryStorage>,
+    billing: Arc<dyn BillingProvider>,
 }
 
 impl AppState {
@@ -38,12 +40,14 @@ impl AppState {
         resources: Arc<ResourceRegistry>,
         gateway: Arc<Gateway>,
         message_history_storage: Arc<dyn MessageHistoryStorage>,
+        billing: Arc<dyn BillingProvider>,
     ) -> Self {
         Self {
             config,
             resources,
             gateway,
             message_history_storage,
+            billing,
         }
     }
 
@@ -57,6 +61,10 @@ impl AppState {
 
     pub fn message_history_storage(&self) -> Arc<dyn MessageHistoryStorage> {
         self.message_history_storage.clone()
+    }
+
+    pub fn billing(&self) -> Arc<dyn BillingProvider> {
+        self.billing.clone()
     }
 }
 

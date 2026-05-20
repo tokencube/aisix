@@ -93,6 +93,7 @@ dependencies = [
  "uuid",
  "validator",
  "vergen-git2",
+ "zero-billing",
 ]
 
 [[package]]
