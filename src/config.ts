@@ -37,6 +37,22 @@ export const config = {
     password: process.env.ADMIN_PASSWORD || '',
   },
 
+  anthropic: {
+    apiKey: process.env.ANTHROPIC_API_KEY || '',
+  },
+
+  google: {
+    apiKey: process.env.GOOGLE_API_KEY || '',
+  },
+
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY || '',
+  },
+
+  proxy: {
+    url: process.env.SOCKS5_PROXY || process.env.HTTPS_PROXY || '',
+  },
+
   domain: process.env.ROUTER_DOMAIN || 'router.zmail.bot',
 
   ollama: {

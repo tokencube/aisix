@@ -186,6 +186,9 @@ const PROVIDER_PREFIX_MAP: Record<string, string> = {
   'deepseek': 'cf-aigw',
   'openrouter': 'openrouter',
   'ollama': 'ollama',
+  'anthropic': 'anthropic-direct',
+  'openai': 'openai-direct',
+  'google': 'google-direct',
 };
 
 function stripProviderPrefix(modelId: string): string {
