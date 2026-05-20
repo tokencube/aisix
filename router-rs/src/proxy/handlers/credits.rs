@@ -144,9 +144,7 @@ pub async fn credits_history(
     .into_response()
 }
 
-fn transaction_kind_str(
-    kind: &zero_billing::TransactionKind,
-) -> String {
+fn transaction_kind_str(kind: &zero_billing::TransactionKind) -> String {
     match kind {
         zero_billing::TransactionKind::TopUp => "topup".into(),
         zero_billing::TransactionKind::Voucher => "voucher".into(),

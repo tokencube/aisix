@@ -86,6 +86,7 @@ pub fn create_router(state: AppState) -> Result<Router> {
         )
         .route("/v1/embeddings", post(handlers::embeddings::embeddings))
         .route("/v1/completions", post(handlers::completions::completions))
+        .route("/v1/moderations", post(handlers::moderations::moderations))
         .route("/v1/auth/key", get(handlers::auth_key::auth_key))
         .route("/v1/usage", get(handlers::usage::usage))
         .route("/v1/credits", get(handlers::credits::credits))

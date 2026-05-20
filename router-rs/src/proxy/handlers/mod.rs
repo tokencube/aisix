@@ -8,6 +8,7 @@ pub mod health;
 pub mod messages;
 pub mod metrics;
 pub mod models;
+pub mod moderations;
 pub(crate) mod openai_error;
 pub mod responses;
 pub mod usage;
