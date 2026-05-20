@@ -40,12 +40,16 @@ function upstreamModel(modelId: string): string {
 
 async function chat(req: ChatRequest): Promise<ChatResult> {
   const start = Date.now();
+  logger.warn({ base: base() ? 'set' : 'empty', token: token() ? 'set' : 'empty' }, 'cf-aigw chat() called');
+
   if (!base() || !token()) {
     return { success: false, error: 'CF AI Gateway not configured', status: 500, latency_ms: 0 };
   }
 
   try {
     const resolvedModel = upstreamModel(req.model);
+    logger.warn({ reqModel: req.model, resolvedModel }, 'cf-aigw resolved model');
+
     const body: Record<string, unknown> = {
       model: resolvedModel,
       messages: req.messages,
@@ -66,7 +70,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     if (req.reasoning_effort) body.reasoning_effort = req.reasoning_effort;
 
     const url = `${base()}/v1/chat/completions`;
-    logger.info({ reqModel: req.model, resolvedModel, url, modelInBody: body.model, msgCount: (req.messages as unknown[] | undefined)?.length }, 'cf-aigw chat request');
+    logger.warn({ reqModel: req.model, resolvedModel, url, modelInBody: body.model, msgCount: (req.messages as unknown[] | undefined)?.length }, 'cf-aigw chat request');
 
     const res = await fetch(url, {
       method: 'POST',
@@ -78,7 +82,7 @@ async function chat(req: ChatRequest): Promise<ChatResult> {
     const latency = Date.now() - start;
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      logger.error({ status: res.status, body: text.slice(0, 500), reqModel: req.model, resolvedModel, url }, 'cf-aigw chat failed');
+      logger.warn({ status: res.status, body: text.slice(0, 500), reqModel: req.model, resolvedModel, url }, 'cf-aigw chat FAILED');
       const retryable = res.status === 429 || res.status >= 500;
       return { success: false, error: `CF AIGW ${res.status}: ${text}`, status: res.status, latency_ms: latency, retryable };
     }
