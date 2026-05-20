@@ -79,6 +79,10 @@ pub fn create_router(state: AppState) -> Result<Router> {
     let api_router = Router::new()
         .route("/v1/models", get(handlers::models::list_models))
         .route(
+            "/v1/models/{model_id}",
+            get(handlers::models::model_detail),
+        )
+        .route(
             "/v1/chat/completions",
             post(handlers::format_handler::<handlers::chat_completions::ChatCompletionsAdapter>),
         )
