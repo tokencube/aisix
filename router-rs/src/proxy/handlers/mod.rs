@@ -1,6 +1,7 @@
 pub mod auth_key;
 pub mod chat_completions;
 pub mod completions;
+pub mod credits;
 pub mod embeddings;
 mod format_handler;
 pub mod health;

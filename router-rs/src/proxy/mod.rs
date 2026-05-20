@@ -88,6 +88,11 @@ pub fn create_router(state: AppState) -> Result<Router> {
         .route("/v1/completions", post(handlers::completions::completions))
         .route("/v1/auth/key", get(handlers::auth_key::auth_key))
         .route("/v1/usage", get(handlers::usage::usage))
+        .route("/v1/credits", get(handlers::credits::credits))
+        .route(
+            "/v1/credits/history",
+            get(handlers::credits::credits_history),
+        )
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(from_fn_with_state(state.clone(), middlewares::auth))
         .layer(from_fn(middlewares::trace));
