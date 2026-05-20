@@ -100,7 +100,7 @@ pub async fn run_with_provider(
             .context("failed to build default gateway provider registry")?,
     ));
 
-    let billing = db::billing::create_billing_provider(&config.database)
+    let billing = db::billing::create_billing_provider(&config.database, &config.stripe)
         .await
         .context("failed to create billing provider")?;
 

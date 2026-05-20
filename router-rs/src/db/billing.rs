@@ -1,13 +1,17 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use sqlx::{Row, postgres::PgPool};
 use uuid::Uuid;
 use zero_billing::{
     BillingError, BillingProvider, MicroDollars, Transaction, TransactionKind, Voucher,
 };
 
-use crate::config::Database;
+use crate::config::{Database, StripeConfig};
+
+type HmacSha256 = Hmac<Sha256>;
 
 /// Create a billing provider.
 ///
@@ -15,6 +19,7 @@ use crate::config::Database;
 /// non-empty; falls back to an in-memory implementation otherwise.
 pub(crate) async fn create_billing_provider(
     database: &Database,
+    stripe: &StripeConfig,
 ) -> anyhow::Result<Arc<dyn BillingProvider>> {
     if database.url.is_empty() {
         return Ok(Arc::new(InMemoryBillingProvider::default()));
@@ -22,18 +27,19 @@ pub(crate) async fn create_billing_provider(
 
     let pool = Arc::new(super::create_pool(database).await?);
     super::run_migrations(&pool).await?;
-    Ok(Arc::new(PgBillingProvider::new(pool)))
+    Ok(Arc::new(PgBillingProvider::new(pool, stripe.clone())))
 }
 
 /// PostgreSQL-backed billing provider.
 #[derive(Debug, Clone)]
 pub(crate) struct PgBillingProvider {
     pool: Arc<PgPool>,
+    stripe: StripeConfig,
 }
 
 impl PgBillingProvider {
-    pub fn new(pool: Arc<PgPool>) -> Self {
-        Self { pool }
+    pub fn new(pool: Arc<PgPool>, stripe: StripeConfig) -> Self {
+        Self { pool, stripe }
     }
 }
 
@@ -322,25 +328,197 @@ impl BillingProvider for PgBillingProvider {
 
     async fn create_checkout_session(
         &self,
-        _agent_pubkey: &str,
-        _amount_usd: f64,
-        _success_url: &str,
-        _cancel_url: &str,
+        agent_pubkey: &str,
+        amount_usd: f64,
+        success_url: &str,
+        cancel_url: &str,
     ) -> Result<String, BillingError> {
-        Err(BillingError::Stripe(
-            "Stripe not yet wired for router-rs".into(),
-        ))
+        let secret = &self.stripe.secret_key;
+        if secret.is_empty() {
+            return Err(BillingError::Stripe("Stripe not configured".into()));
+        }
+
+        let amount_cents = (amount_usd * 100.0).round() as i64;
+        if amount_cents < 100 {
+            return Err(BillingError::Stripe(
+                "amount_usd must be at least 1.00".into(),
+            ));
+        }
+
+        let description = format!("ZeroRouter credits — ${amount_usd:.2}");
+
+        // Build form-encoded body matching our TS 2.0 pattern
+        let body = format!(
+            "mode=payment&\
+             success_url={success_url}?topup=ok&session={{CHECKOUT_SESSION_ID}}&\
+             cancel_url={cancel_url}?topup=cancel&\
+             line_items[0][quantity]=1&\
+             line_items[0][price_data][currency]=usd&\
+             line_items[0][price_data][unit_amount]={amount_cents}&\
+             line_items[0][price_data][product_data][name]={description}&\
+             metadata[agent_id]={agent_pubkey}&\
+             metadata[amount_usd]={amount_usd}"
+        );
+
+        let client = reqwest::Client::new();
+        let resp = client
+            .post("https://api.stripe.com/v1/checkout/sessions")
+            .header("Authorization", format!("Bearer {secret}"))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body)
+            .send()
+            .await
+            .map_err(|e| BillingError::Stripe(format!("checkout request failed: {e}")))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let detail = resp.text().await.unwrap_or_default();
+            return Err(BillingError::Stripe(format!("Stripe {status}: {detail}")));
+        }
+
+        let json: serde_json::Value = resp
+            .json()
+            .await
+            .map_err(|e| BillingError::Stripe(format!("parse response: {e}")))?;
+
+        let url = json["url"]
+            .as_str()
+            .ok_or_else(|| BillingError::Stripe("response missing url".into()))?
+            .to_string();
+
+        Ok(url)
     }
 
     async fn handle_stripe_webhook(
         &self,
-        _payload: &[u8],
-        _signature: &str,
+        payload: &[u8],
+        signature: &str,
     ) -> Result<(), BillingError> {
-        Err(BillingError::Stripe(
-            "Stripe not yet wired for router-rs".into(),
-        ))
+        // Verify signature against live secret first, then test secret
+        let live_ok = !self.stripe.webhook_secret.is_empty()
+            && verify_stripe_signature(payload, signature, &self.stripe.webhook_secret);
+        let test_ok = !self.stripe.test_webhook_secret.is_empty()
+            && verify_stripe_signature(payload, signature, &self.stripe.test_webhook_secret);
+
+        if !live_ok && !test_ok {
+            return Err(BillingError::Stripe("invalid signature".into()));
+        }
+
+        let event: serde_json::Value = serde_json::from_slice(payload)
+            .map_err(|e| BillingError::Stripe(format!("invalid JSON: {e}")))?;
+
+        let event_type = event["type"].as_str().unwrap_or("");
+        if event_type != "checkout.session.completed" {
+            return Ok(());
+        }
+
+        let session = &event["data"]["object"];
+        let metadata = &session["metadata"];
+        let agent_id = metadata["agent_id"].as_str().unwrap_or("");
+        let amount_usd: f64 = metadata["amount_usd"]
+            .as_str()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0.0);
+        let session_id = session["id"].as_str().unwrap_or("");
+
+        if agent_id.is_empty() || amount_usd <= 0.0 || session_id.is_empty() {
+            return Err(BillingError::Stripe(
+                "missing agent_id/amount_usd/session_id in webhook".into(),
+            ));
+        }
+
+        // Idempotency: check if we already processed this session
+        let ref_id = format!("stripe:{session_id}");
+        let existing: Option<String> = sqlx::query_scalar(
+            "SELECT id FROM billing_transactions \
+             WHERE agent_pubkey = $1 AND kind = 'top_up' AND trace_id = $2 LIMIT 1",
+        )
+        .bind(agent_id)
+        .bind(&ref_id)
+        .fetch_optional(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("webhook dedup check: {e}")))?;
+
+        if existing.is_some() {
+            return Ok(()); // Already processed
+        }
+
+        let amount = MicroDollars::from_dollars(amount_usd);
+        let balance = self.get_balance(agent_id).await?;
+        let balance_after = MicroDollars(balance.0 + amount.0);
+        let now_ms = current_time_ms();
+        let id = Uuid::new_v4().to_string();
+
+        sqlx::query(
+            "INSERT INTO billing_transactions \
+             (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        )
+        .bind(&id)
+        .bind(agent_id)
+        .bind("top_up")
+        .bind(amount.0)
+        .bind(balance_after.0)
+        .bind(&ref_id)
+        .bind(now_ms)
+        .bind(format!("Stripe top-up ${amount_usd:.2} ({session_id})"))
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("webhook credit: {e}")))?;
+
+        Ok(())
     }
+}
+
+/// Verify a Stripe webhook signature using HMAC-SHA256.
+fn verify_stripe_signature(payload: &[u8], header: &str, secret: &str) -> bool {
+    // Parse t and v1 from the Stripe-Signature header
+    let (t, v1_sigs) = match parse_stripe_sig_header(header) {
+        Some(v) => v,
+        None => return false,
+    };
+
+    // Reject old events (tolerance: 5 minutes)
+    let now_sec = current_time_ms() / 1000;
+    if (now_sec - t).abs() > 300 {
+        return false;
+    }
+
+    let signed_payload = format!("{t}.{}", std::str::from_utf8(payload).unwrap_or(""));
+    let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).unwrap();
+    mac.update(signed_payload.as_bytes());
+    let expected = hex::encode(mac.finalize().into_bytes());
+
+    // Constant-time comparison
+    for candidate in &v1_sigs {
+        if constant_time_eq(candidate.as_bytes(), expected.as_bytes()) {
+            return true;
+        }
+    }
+    false
+}
+
+fn parse_stripe_sig_header(header: &str) -> Option<(i64, Vec<String>)> {
+    let mut t: Option<i64> = None;
+    let mut v1: Vec<String> = Vec::new();
+
+    for part in header.split(',') {
+        let (k, v) = part.split_once('=')?;
+        match k.trim() {
+            "t" => t = v.trim().parse().ok(),
+            "v1" => v1.push(v.trim().to_string()),
+            _ => {}
+        }
+    }
+
+    Some((t?, v1))
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b.iter()).fold(0, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 /// In-memory billing provider for tests and local runs without a database.

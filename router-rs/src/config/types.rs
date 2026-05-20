@@ -192,6 +192,31 @@ pub struct Config {
     pub server: Server,
     #[serde(default)]
     pub database: Database,
+    #[serde(default)]
+    pub stripe: StripeConfig,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct StripeConfig {
+    /// Stripe secret key (sk_live_... or sk_test_...)
+    #[serde(default)]
+    pub secret_key: String,
+    /// Stripe webhook signing secret (whsec_...)
+    #[serde(default)]
+    pub webhook_secret: String,
+    /// Test mode webhook signing secret (whsec_...)
+    #[serde(default)]
+    pub test_webhook_secret: String,
+}
+
+impl Default for StripeConfig {
+    fn default() -> Self {
+        Self {
+            secret_key: std::env::var("STRIPE_SECRET_KEY").unwrap_or_default(),
+            webhook_secret: std::env::var("STRIPE_WEBHOOK_SECRET").unwrap_or_default(),
+            test_webhook_secret: std::env::var("STRIPE_TEST_WEBHOOK_SECRET").unwrap_or_default(),
+        }
+    }
 }
 
 type ConfigItemKey = String;
