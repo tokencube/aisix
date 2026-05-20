@@ -62,6 +62,7 @@ impl AppState {
 
 pub fn create_router(state: AppState) -> Result<Router> {
     let mut router = Router::new()
+        .route("/metrics", get(handlers::metrics::metrics))
         .merge(Router::new().route("/v1/models", get(handlers::models::list_models)))
         .route(
             "/v1/chat/completions",
@@ -77,6 +78,9 @@ pub fn create_router(state: AppState) -> Result<Router> {
             post(handlers::format_handler::<handlers::responses::ResponsesAdapter>),
         )
         .route("/v1/embeddings", post(handlers::embeddings::embeddings))
+        .route("/v1/completions", post(handlers::completions::completions))
+        .route("/v1/auth/key", get(handlers::auth_key::auth_key))
+        .route("/v1/usage", get(handlers::usage::usage))
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(from_fn_with_state(state.clone(), middlewares::auth))
         .layer(from_fn(middlewares::trace));
