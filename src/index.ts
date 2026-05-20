@@ -16,6 +16,7 @@ import { billingPageRoutes } from './routes/billing_page.js';
 import { adminPageRoutes } from './routes/admin_page.js';
 import { docsRoutes } from './routes/docs.js';
 import { modelDetailRoutes } from './routes/model_detail_page.js';
+import { modelsPageRoutes } from './routes/models_page.js';
 import { chatRoutes } from './routes/chat.js';
 import { modelRoutes } from './routes/models.js';
 import { authRoutes } from './routes/auth.js';
@@ -73,6 +74,7 @@ app.route('/', billingPageRoutes);
 app.route('/', adminPageRoutes);
 app.route('/', docsRoutes);
 app.route('/', modelDetailRoutes);
+app.route('/', modelsPageRoutes);
 
 // ── Metrics (Prometheus endpoint, no auth) ──
 app.route('/', metricsRoutes);

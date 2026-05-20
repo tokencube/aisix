@@ -626,7 +626,12 @@ a:hover { color:var(--accent-hover); }
 .sidebar-section { margin-bottom:18px; }
 .sidebar-section h4 { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:var(--text-dim); margin-bottom:8px; }
 .sidebar-section .provider-opt { display:flex; align-items:center; justify-content:space-between; padding:3px 0; font-size:12px; cursor:pointer; color:var(--text-dim); transition:color 0.1s; }
-.sidebar-section .provider-opt:hover { color:var(--text); }
+	.provider-tree { display:flex; flex-direction:column; gap:1px; }
+	.provider-tree-item { display:flex; align-items:center; justify-content:space-between; padding:4px 6px; font-size:12px; cursor:pointer; color:var(--text-dim); border-radius:4px; transition:all 0.1s; }
+	.provider-tree-item:hover { color:var(--text); background:#f5f5f5; }
+	.provider-tree-item.active { color:var(--text); font-weight:600; background:#f0f0f0; }
+	.provider-tree-count { font-size:10px; color:var(--text-faint); background:#f0f0f0; padding:1px 6px; border-radius:8px; min-width:20px; text-align:center; }
+	.sidebar-section .provider-opt:hover { color:var(--text); }
 .sidebar-section .provider-opt.active { color:var(--text); font-weight:600; }
 .sidebar-section .provider-opt .prov-count { font-size:10px; color:var(--text-faint); background:#f5f5f5; padding:1px 6px; border-radius:8px; }
 .sidebar-section .chip-row { display:flex; flex-wrap:wrap; gap:4px; }
@@ -952,7 +957,7 @@ function signOut() {
 }
 
 // Check auth on load
-(function() {
+function initAuth() {
   var token = getSessionToken();
   if (token) {
     fetch('/v1/me', { headers: { 'Authorization': 'Bearer ' + token } }).then(function(r) {
@@ -966,7 +971,8 @@ function signOut() {
       }
     }).catch(function() {});
   }
-})();
+}
+initAuth();
 `;
 }
 
