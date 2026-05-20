@@ -15,7 +15,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src/ src/
 COPY build.rs ./
 COPY crates/ crates/
-COPY --from=ui-builder /app/dist crates/admin-ui/ui-dist
+COPY --from=ui-builder /ui-dist crates/admin-ui/ui-dist
 RUN cargo build --locked --release
 
 # Stage 3: Runtime (Google Distroless — minimal CVE surface)
