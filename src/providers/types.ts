@@ -101,6 +101,9 @@ export interface ModelInfo {
     completion?: string;
     per_call?: string;
     image?: string;
+    audio?: string;
+    web_search?: string;
+    internal_reasoning?: string;
     input_cache_read?: string;
     input_cache_write?: string;
   };

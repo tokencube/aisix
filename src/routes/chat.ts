@@ -777,3 +777,148 @@ chatRoutes.post('/chat/completions', async (c) => {
   }
   return c.json(response);
 });
+
+// ── POST /v1/completions — legacy text completions (OpenAI/LiteLLM parity) ──
+// Maps prompt→messages internally, delegates to same chat pipeline.
+
+const completionsBodySchema = z.object({
+  model: z.string().min(1),
+  prompt: z.union([z.string(), z.array(z.string())]).transform(p => {
+    if (Array.isArray(p)) return p.join('\n');
+    return p;
+  }),
+  temperature: z.number().optional(),
+  max_tokens: z.number().int().positive().optional(),
+  stream: z.boolean().optional(),
+  top_p: z.number().min(0).max(2).optional(),
+  frequency_penalty: z.number().min(-2).max(2).optional(),
+  presence_penalty: z.number().min(-2).max(2).optional(),
+  stop: z.union([z.string(), z.array(z.string())]).optional(),
+  seed: z.number().int().optional(),
+  logit_bias: z.record(z.number().min(-100).max(100)).optional(),
+  user: z.string().optional(),
+});
+
+chatRoutes.post('/completions', async (c) => {
+  const authUser = getAuth(c);
+  if (!authUser) {
+    return c.json({ error: { message: 'Authorization header required.', code: 401 } }, 401);
+  }
+
+  const callerAgentId = authUser.agent_id;
+
+  const raw = await c.req.json().catch(() => null);
+  if (raw === null) {
+    return c.json({ error: { message: 'Invalid JSON body', code: 400 } }, 400);
+  }
+  const parsed = completionsBodySchema.safeParse(raw);
+  if (!parsed.success) {
+    return c.json({ error: { message: parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '), code: 400 } }, 400);
+  }
+  const body = parsed.data;
+
+  // Convert legacy prompt to chat messages
+  const messages: ChatMessage[] = [{ role: 'user', content: body.prompt }];
+  const chatBody: ChatRequestBody = {
+    model: body.model,
+    messages,
+    temperature: body.temperature,
+    max_tokens: body.max_tokens,
+    stream: body.stream,
+    top_p: body.top_p,
+    frequency_penalty: body.frequency_penalty,
+    presence_penalty: body.presence_penalty,
+    stop: body.stop,
+    seed: body.seed,
+    logit_bias: body.logit_bias,
+  };
+
+  const effectiveModel = resolveModelId(chatBody.model);
+  if (effectiveModel.candidates) {
+    return c.json({ error: { message: `Ambiguous model "${chatBody.model}" matches multiple models. Use the full ID: ${effectiveModel.candidates.slice(0, 5).join(', ')}`, code: 400 } }, 400);
+  }
+  const resolvedModel = effectiveModel.modelId ?? chatBody.model;
+
+  if (isModelDisabled(resolvedModel)) {
+    return c.json({ error: { message: `Model is disabled: ${resolvedModel}`, code: 403 } }, 403);
+  }
+  const modelProvider = resolveProviderForModel(resolvedModel);
+  if (modelProvider && isProviderDisabled(modelProvider)) {
+    return c.json({ error: { message: `Provider is disabled: ${modelProvider}`, code: 403 } }, 403);
+  }
+
+  // Rate limit
+  const redis = getRedis();
+  const rlKey = `rl:${callerAgentId}:${new Date().toISOString().slice(0, 10)}`;
+  const count = redis ? await redis.incr(rlKey) : 0;
+  if (count === 1 && redis) await redis.expire(rlKey, 86400);
+  if (count > 1000) {
+    return c.json({ error: { message: 'Rate limit exceeded.', code: 429 } }, 429);
+  }
+
+  const resolved = await resolveAndCall(chatBody);
+
+  if ('error' in resolved) {
+    await insertLlmLog({
+      agent_id: callerAgentId,
+      model: resolvedModel,
+      provider: 'unknown',
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+      cost_usd: 0,
+      latency_ms: 0,
+      status: 'error',
+      error_message: resolved.error?.message || 'Unknown error',
+      key_hash: authUser.key_hash,
+    });
+    return c.json({ error: { message: resolved.error?.message || 'Unknown error', code: resolved.status || 502 } }, resolved.status as 400 | 402 | 429 | 502);
+  }
+
+  const content = resolved.content ?? '';
+
+  // Convert chat response to legacy completions format
+  const completionResponse = {
+    id: `chatcmpl-${crypto.randomUUID().slice(0, 8)}`,
+    object: 'text_completion',
+    created: Math.floor(Date.now() / 1000),
+    model: body.model,
+    choices: [{
+      text: content,
+      index: 0,
+      finish_reason: 'stop' as const,
+    }],
+    usage: {
+      prompt_tokens: resolved.usage.prompt_tokens,
+      completion_tokens: resolved.usage.completion_tokens,
+      total_tokens: resolved.usage.total_tokens,
+    },
+  };
+
+  const cost = calcModelCost(resolvedModel, resolved.usage.prompt_tokens, resolved.usage.completion_tokens);
+  c.res.headers.set('X-Usage-Cost', cost.toFixed(8));
+  if (resolved.provider) c.res.headers.set('X-Provider', resolved.provider);
+
+  if (cost > 0 && authUser.auth_method !== 'router_token') {
+    const costCents = Math.round(cost * 100);
+    await pgPool.query(
+      'UPDATE users SET balance_cents = GREATEST(0, balance_cents - $1) WHERE agent_id = $2',
+      [costCents, callerAgentId],
+    ).catch(() => {});
+  }
+
+  await insertLlmLog({
+    agent_id: callerAgentId,
+    model: resolvedModel,
+    provider: resolved.provider ?? 'unknown',
+    prompt_tokens: resolved.usage.prompt_tokens,
+    completion_tokens: resolved.usage.completion_tokens,
+    total_tokens: resolved.usage.total_tokens,
+    cost_usd: cost,
+    latency_ms: resolved.latency_ms,
+    status: 'success',
+    key_hash: authUser.key_hash,
+  });
+
+  return c.json(completionResponse);
+});

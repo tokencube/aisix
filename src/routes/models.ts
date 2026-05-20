@@ -34,6 +34,9 @@ interface ModelEntry {
     completion: string;
     per_call?: string;
     image?: string;
+    audio?: string;
+    web_search?: string;
+    internal_reasoning?: string;
     input_cache_read?: string;
     input_cache_write?: string;
   };
@@ -184,6 +187,9 @@ modelRoutes.get('/models', async (c) => {
         completion: compPrice.toFixed(8),
         per_call: '0',
         image: (m.supports_vision ? promptPrice.toFixed(8) : '0'),
+        ...(m.audio_cost_per_token ? { audio: m.audio_cost_per_token.toFixed(8) } : {}),
+        ...(m.web_search_cost_per_query ? { web_search: m.web_search_cost_per_query.toFixed(8) } : {}),
+        ...(m.internal_reasoning_cost_per_token ? { internal_reasoning: m.internal_reasoning_cost_per_token.toFixed(8) } : {}),
         ...(m.cache_read_input_token_cost ? { input_cache_read: m.cache_read_input_token_cost.toFixed(8) } : {}),
         ...(m.cache_creation_input_token_cost ? { input_cache_write: m.cache_creation_input_token_cost.toFixed(8) } : {}),
       },
@@ -243,6 +249,9 @@ modelRoutes.get('/models', async (c) => {
               completion: lm.pricing.completion || '0',
               per_call: lm.pricing.per_call,
               image: lm.pricing.image,
+              audio: lm.pricing.audio,
+              web_search: lm.pricing.web_search,
+              internal_reasoning: lm.pricing.internal_reasoning,
               input_cache_read: lm.pricing.input_cache_read,
               input_cache_write: lm.pricing.input_cache_write,
             } : { prompt: '0', completion: '0' },
@@ -406,6 +415,9 @@ modelRoutes.get('/models/*', async (c) => {
               completion: lm.pricing.completion || '0',
               per_call: lm.pricing.per_call,
               image: lm.pricing.image,
+              audio: lm.pricing.audio,
+              web_search: lm.pricing.web_search,
+              internal_reasoning: lm.pricing.internal_reasoning,
               input_cache_read: lm.pricing.input_cache_read,
               input_cache_write: lm.pricing.input_cache_write,
             } : { prompt: '0', completion: '0' },

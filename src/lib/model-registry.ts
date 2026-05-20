@@ -33,6 +33,12 @@ export interface ModelSpec {
   supports_vision?: boolean;
   supports_prompt_caching?: boolean;
   supports_web_search?: boolean;
+  /** Audio (TTS/STT) cost per token */
+  audio_cost_per_token?: number;
+  /** Web search cost per query */
+  web_search_cost_per_query?: number;
+  /** Internal reasoning token cost */
+  internal_reasoning_cost_per_token?: number;
   supports_computer_use?: boolean;
   supports_native_streaming?: boolean;
   supports_parallel_function_calling?: boolean;

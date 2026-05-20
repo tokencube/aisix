@@ -8,7 +8,8 @@ export const playgroundRoutes = new Hono();
 function renderPlaygroundJS(lang: Lang): string {
   const jsT: Record<string, string> = {
     select_model: t(lang, 'select_model'),
-    fill_required: t(lang, 'fill_required'),
+    apikey_required: t(lang, 'apikey_required'),
+    msg_required: t(lang, 'msg_required'),
     streaming: t(lang, 'streaming'),
     thinking: t(lang, 'thinking'),
     network_error: t(lang, 'network_error'),
@@ -125,7 +126,8 @@ async function sendChat() {
   var temp = parseFloat(document.getElementById('temp-slider').value) || 0.7;
   var el = document.getElementById('chat-response');
   var T = ${JSON.stringify(jsT)};
-  if (!apikey || !msg) { el.textContent = T.fill_required; el.className = 'response-box error'; el.style.display = 'block'; return; }
+  if (!apikey) { el.textContent = T.apikey_required; el.className = 'response-box error'; el.style.display = 'block'; return; }
+  if (!msg) { el.textContent = T.msg_required; el.className = 'response-box error'; el.style.display = 'block'; return; }
   if (!model) { el.textContent = T.select_model; el.className = 'response-box error'; el.style.display = 'block'; return; }
 
   el.textContent = stream ? T.streaming : T.thinking;
