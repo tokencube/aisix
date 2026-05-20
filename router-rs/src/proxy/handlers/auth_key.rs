@@ -32,10 +32,7 @@ struct AuthKeyRateLimit {
     interval: String,
 }
 
-pub async fn auth_key(
-    State(_state): State<AppState>,
-    request_ctx: RequestContext,
-) -> Response {
+pub async fn auth_key(State(_state): State<AppState>, request_ctx: RequestContext) -> Response {
     let api_key = request_ctx
         .extensions()
         .await

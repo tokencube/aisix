@@ -16,11 +16,7 @@ use crate::{
             response::ChatResponse,
         },
     },
-    proxy::{
-        AppState,
-        hooks::RequestContext,
-        provider::create_provider_instance,
-    },
+    proxy::{AppState, hooks::RequestContext, provider::create_provider_instance},
 };
 
 #[derive(Debug, Deserialize)]
@@ -61,7 +57,9 @@ pub enum StopTokens {
     Array(Vec<String>),
 }
 
-fn default_max_tokens() -> u32 { 16 }
+fn default_max_tokens() -> u32 {
+    16
+}
 
 #[derive(Serialize)]
 struct CompletionChoice {
@@ -175,45 +173,61 @@ pub async fn completions(
             tool_call_id: None,
         }],
         max_tokens: Some(body.max_tokens),
-        temperature: if body.temperature != 0.0 { Some(body.temperature) } else { None },
-        top_p: if body.top_p != 0.0 { Some(body.top_p) } else { None },
+        temperature: if body.temperature != 0.0 {
+            Some(body.temperature)
+        } else {
+            None
+        },
+        top_p: if body.top_p != 0.0 {
+            Some(body.top_p)
+        } else {
+            None
+        },
         n: if body.n > 0 { Some(body.n) } else { None },
         stream: Some(body.stream),
         user: body.user.clone(),
         stop: match &body.stop {
             Some(StopTokens::String(s)) => Some(
-                crate::gateway::types::openai::StopCondition::Single(s.clone())
+                crate::gateway::types::openai::StopCondition::Single(s.clone()),
             ),
             Some(StopTokens::Array(a)) => Some(
-                crate::gateway::types::openai::StopCondition::Multiple(a.clone())
+                crate::gateway::types::openai::StopCondition::Multiple(a.clone()),
             ),
             None => None,
         },
-        presence_penalty: if body.presence_penalty != 0.0 { Some(body.presence_penalty) } else { None },
-        frequency_penalty: if body.frequency_penalty != 0.0 { Some(body.frequency_penalty) } else { None },
+        presence_penalty: if body.presence_penalty != 0.0 {
+            Some(body.presence_penalty)
+        } else {
+            None
+        },
+        frequency_penalty: if body.frequency_penalty != 0.0 {
+            Some(body.frequency_penalty)
+        } else {
+            None
+        },
         ..Default::default()
     };
 
-    match state.gateway().chat::<OpenAIChatFormat>(
-        &chat_request,
-        &provider_instance,
-    ).await {
+    match state
+        .gateway()
+        .chat::<OpenAIChatFormat>(&chat_request, &provider_instance)
+        .await
+    {
         Ok(ChatResponse::Complete { response, usage }) => {
             let completion = chat_response_to_completion(&body.model, &response, &usage);
             Json(completion).into_response()
         }
-        Ok(ChatResponse::Stream { .. }) => {
-            (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                Json(serde_json::json!({
-                    "error": {
-                        "message": "Unexpected streaming response for non-stream request",
-                        "type": "server_error",
-                        "code": "internal_error"
-                    }
-                })),
-            ).into_response()
-        }
+        Ok(ChatResponse::Stream { .. }) => (
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "error": {
+                    "message": "Unexpected streaming response for non-stream request",
+                    "type": "server_error",
+                    "code": "internal_error"
+                }
+            })),
+        )
+            .into_response(),
         Err(e) => {
             error!("completions: gateway error: {}", e);
             (
@@ -225,7 +239,8 @@ pub async fn completions(
                         "code": "provider_error"
                     }
                 })),
-            ).into_response()
+            )
+                .into_response()
         }
     }
 }
@@ -244,21 +259,32 @@ fn chat_response_to_completion(
     let completion_tokens = usage.output_tokens.unwrap_or(0);
     let total_tokens = usage.resolved_total_tokens().unwrap_or(0);
 
-    let choices = resp.choices.iter().enumerate().map(|(i, choice)| {
-        let text = choice.message.content.as_ref()
-            .and_then(|c| match c {
-                MessageContent::Text(s) => Some(s.clone()),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let finish = choice.finish_reason.clone().unwrap_or_else(|| "stop".to_string());
-        CompletionChoice {
-            text,
-            index: i as u32,
-            logprobs: None,
-            finish_reason: finish,
-        }
-    }).collect();
+    let choices = resp
+        .choices
+        .iter()
+        .enumerate()
+        .map(|(i, choice)| {
+            let text = choice
+                .message
+                .content
+                .as_ref()
+                .and_then(|c| match c {
+                    MessageContent::Text(s) => Some(s.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default();
+            let finish = choice
+                .finish_reason
+                .clone()
+                .unwrap_or_else(|| "stop".to_string());
+            CompletionChoice {
+                text,
+                index: i as u32,
+                logprobs: None,
+                finish_reason: finish,
+            }
+        })
+        .collect();
 
     CompletionResponse {
         id: resp.id.clone(),

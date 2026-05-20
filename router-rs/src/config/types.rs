@@ -171,7 +171,9 @@ pub struct Database {
     pub max_connections: u32,
 }
 
-fn default_db_pool_size() -> u32 { 10 }
+fn default_db_pool_size() -> u32 {
+    10
+}
 
 impl Default for Database {
     fn default() -> Self {

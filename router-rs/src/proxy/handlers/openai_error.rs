@@ -69,7 +69,11 @@ pub(crate) fn missing_model_response(handler_name: &'static str) -> Response {
         .into_response()
 }
 
-fn provider_error_response(status: StatusCode, message: String, details: Option<Value>) -> Response {
+fn provider_error_response(
+    status: StatusCode,
+    message: String,
+    details: Option<Value>,
+) -> Response {
     let mut error_object = Map::from_iter([
         ("message".to_string(), Value::String(message)),
         ("type".to_string(), Value::String("server_error".into())),
@@ -127,7 +131,9 @@ fn provider_error_message(body: &Value) -> String {
 fn provider_nested_message(body: &Value) -> Option<String> {
     match body {
         Value::Object(map) => match map.get("error") {
-            Some(Value::Object(error_object)) => error_object.get("message").and_then(value_to_string),
+            Some(Value::Object(error_object)) => {
+                error_object.get("message").and_then(value_to_string)
+            }
             Some(Value::String(text)) => Some(text.clone()),
             _ => map.get("message").and_then(value_to_string),
         },

@@ -286,7 +286,15 @@ impl BillingProvider for PgBillingProvider {
         max_redemptions: u32,
         expires_at_ms: i64,
     ) -> Result<Voucher, BillingError> {
-        let code = format!("VOUCH-{}", Uuid::new_v4().to_string().split('-').next().unwrap_or("0000").to_uppercase());
+        let code = format!(
+            "VOUCH-{}",
+            Uuid::new_v4()
+                .to_string()
+                .split('-')
+                .next()
+                .unwrap_or("0000")
+                .to_uppercase()
+        );
 
         sqlx::query(
             "INSERT INTO billing_vouchers \
@@ -319,7 +327,9 @@ impl BillingProvider for PgBillingProvider {
         _success_url: &str,
         _cancel_url: &str,
     ) -> Result<String, BillingError> {
-        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+        Err(BillingError::Stripe(
+            "Stripe not yet wired for router-rs".into(),
+        ))
     }
 
     async fn handle_stripe_webhook(
@@ -327,7 +337,9 @@ impl BillingProvider for PgBillingProvider {
         _payload: &[u8],
         _signature: &str,
     ) -> Result<(), BillingError> {
-        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+        Err(BillingError::Stripe(
+            "Stripe not yet wired for router-rs".into(),
+        ))
     }
 }
 
@@ -503,7 +515,9 @@ impl BillingProvider for InMemoryBillingProvider {
         _success_url: &str,
         _cancel_url: &str,
     ) -> Result<String, BillingError> {
-        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+        Err(BillingError::Stripe(
+            "Stripe not yet wired for router-rs".into(),
+        ))
     }
 
     async fn handle_stripe_webhook(
@@ -511,7 +525,9 @@ impl BillingProvider for InMemoryBillingProvider {
         _payload: &[u8],
         _signature: &str,
     ) -> Result<(), BillingError> {
-        Err(BillingError::Stripe("Stripe not yet wired for router-rs".into()))
+        Err(BillingError::Stripe(
+            "Stripe not yet wired for router-rs".into(),
+        ))
     }
 }
 
@@ -531,31 +547,37 @@ mod tests {
     async fn in_memory_deduct_and_balance() {
         let provider = InMemoryBillingProvider::default();
         let tx = provider
-            .deduct("agent_1", MicroDollars::from_dollars(0.50), "trace_1", "test call")
+            .deduct(
+                "agent_1",
+                MicroDollars::from_dollars(0.50),
+                "trace_1",
+                "test call",
+            )
             .await;
         assert!(tx.is_err()); // No balance
 
         // Top up
-        provider
-            .transactions
-            .write()
-            .await
-            .push(Transaction {
-                id: "topup_1".into(),
-                agent_pubkey: "agent_1".into(),
-                kind: TransactionKind::TopUp,
-                amount: MicroDollars::from_dollars(10.0),
-                balance_after: MicroDollars::from_dollars(10.0),
-                trace_id: None,
-                created_at_ms: 1,
-                description: "initial top-up".into(),
-            });
+        provider.transactions.write().await.push(Transaction {
+            id: "topup_1".into(),
+            agent_pubkey: "agent_1".into(),
+            kind: TransactionKind::TopUp,
+            amount: MicroDollars::from_dollars(10.0),
+            balance_after: MicroDollars::from_dollars(10.0),
+            trace_id: None,
+            created_at_ms: 1,
+            description: "initial top-up".into(),
+        });
 
         let balance = provider.get_balance("agent_1").await.unwrap();
         assert_eq!(balance, MicroDollars::from_dollars(10.0));
 
         let tx = provider
-            .deduct("agent_1", MicroDollars::from_dollars(0.50), "trace_1", "test call")
+            .deduct(
+                "agent_1",
+                MicroDollars::from_dollars(0.50),
+                "trace_1",
+                "test call",
+            )
             .await
             .unwrap();
         assert_eq!(tx.kind, TransactionKind::LlmCall);
@@ -569,7 +591,12 @@ mod tests {
     async fn in_memory_insufficient_balance() {
         let provider = InMemoryBillingProvider::default();
         let result = provider
-            .deduct("agent_x", MicroDollars::from_dollars(5.0), "trace_x", "call")
+            .deduct(
+                "agent_x",
+                MicroDollars::from_dollars(5.0),
+                "trace_x",
+                "call",
+            )
             .await;
         assert!(result.is_err());
         match result.unwrap_err() {
@@ -584,20 +611,16 @@ mod tests {
     #[tokio::test]
     async fn in_memory_refund() {
         let provider = InMemoryBillingProvider::default();
-        provider
-            .transactions
-            .write()
-            .await
-            .push(Transaction {
-                id: "topup".into(),
-                agent_pubkey: "agent_1".into(),
-                kind: TransactionKind::TopUp,
-                amount: MicroDollars::from_dollars(5.0),
-                balance_after: MicroDollars::from_dollars(5.0),
-                trace_id: None,
-                created_at_ms: 1,
-                description: "top-up".into(),
-            });
+        provider.transactions.write().await.push(Transaction {
+            id: "topup".into(),
+            agent_pubkey: "agent_1".into(),
+            kind: TransactionKind::TopUp,
+            amount: MicroDollars::from_dollars(5.0),
+            balance_after: MicroDollars::from_dollars(5.0),
+            trace_id: None,
+            created_at_ms: 1,
+            description: "top-up".into(),
+        });
 
         let tx = provider
             .refund(
@@ -621,10 +644,7 @@ mod tests {
             .unwrap();
         assert!(!v.redeemed);
 
-        let tx = provider
-            .redeem_voucher("agent_1", &v.code)
-            .await
-            .unwrap();
+        let tx = provider.redeem_voucher("agent_1", &v.code).await.unwrap();
         assert_eq!(tx.kind, TransactionKind::Voucher);
         assert_eq!(tx.amount, MicroDollars::from_dollars(5.0));
 
@@ -637,20 +657,16 @@ mod tests {
     async fn in_memory_get_ledger() {
         let provider = InMemoryBillingProvider::default();
         for i in 0..5 {
-            provider
-                .transactions
-                .write()
-                .await
-                .push(Transaction {
-                    id: format!("tx_{i}"),
-                    agent_pubkey: "agent_1".into(),
-                    kind: TransactionKind::LlmCall,
-                    amount: MicroDollars(-1),
-                    balance_after: MicroDollars(0),
-                    trace_id: Some(format!("trace_{i}")),
-                    created_at_ms: i,
-                    description: format!("call {i}"),
-                });
+            provider.transactions.write().await.push(Transaction {
+                id: format!("tx_{i}"),
+                agent_pubkey: "agent_1".into(),
+                kind: TransactionKind::LlmCall,
+                amount: MicroDollars(-1),
+                balance_after: MicroDollars(0),
+                trace_id: Some(format!("trace_{i}")),
+                created_at_ms: i,
+                description: format!("call {i}"),
+            });
         }
 
         let ledger = provider.get_ledger("agent_1", 3, 0).await.unwrap();

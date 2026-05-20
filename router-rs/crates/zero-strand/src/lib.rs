@@ -124,10 +124,8 @@ pub trait StrandEmitter: Send + Sync + 'static {
     async fn close_strand(&self, strand_id: StrandId) -> Result<(), StrandError>;
 
     /// Get all events for a strand, ordered by timestamp.
-    async fn get_strand_events(
-        &self,
-        strand_id: StrandId,
-    ) -> Result<Vec<StrandEvent>, StrandError>;
+    async fn get_strand_events(&self, strand_id: StrandId)
+    -> Result<Vec<StrandEvent>, StrandError>;
 
     /// Get recent strands for an agent (newest first), with their event counts.
     async fn get_agent_strands(

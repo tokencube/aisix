@@ -629,7 +629,9 @@ fn chat_message_to_responses_input_item(message: &ChatMessage) -> Result<Respons
     }
 }
 
-fn message_content_to_responses_content(content: Option<&MessageContent>) -> Result<ResponsesContent> {
+fn message_content_to_responses_content(
+    content: Option<&MessageContent>,
+) -> Result<ResponsesContent> {
     let Some(content) = content else {
         return Err(GatewayError::Bridge(
             "Responses request rewrite requires message content".into(),
@@ -642,9 +644,9 @@ fn message_content_to_responses_content(content: Option<&MessageContent>) -> Res
             parts
                 .iter()
                 .map(|part| match part {
-                    ContentPart::Text { text } => Ok(ResponsesContentPart::InputText {
-                        text: text.clone(),
-                    }),
+                    ContentPart::Text { text } => {
+                        Ok(ResponsesContentPart::InputText { text: text.clone() })
+                    }
                     ContentPart::ImageUrl { image_url } => Ok(ResponsesContentPart::InputImage {
                         image_url: Some(image_url.url.clone()),
                         file_id: None,
@@ -737,10 +739,7 @@ fn chat_message_to_response_output(
         let first_tool_output_index = next_output_index + output.len();
         for (offset, tool_call) in tool_calls.iter().enumerate() {
             output.push(ResponsesOutputItem::FunctionCall {
-                id: response_function_call_output_id(
-                    response_id,
-                    first_tool_output_index + offset,
-                ),
+                id: response_function_call_output_id(response_id, first_tool_output_index + offset),
                 call_id: tool_call.id.clone(),
                 name: tool_call.function.name.clone(),
                 arguments: tool_call.function.arguments.clone(),
@@ -766,9 +765,9 @@ fn chat_message_content_to_response_output_content(
         MessageContent::Parts(parts) => parts
             .iter()
             .map(|part| match part {
-                ContentPart::Text { text } => Ok(ResponsesOutputContent::OutputText {
-                    text: text.clone(),
-                }),
+                ContentPart::Text { text } => {
+                    Ok(ResponsesOutputContent::OutputText { text: text.clone() })
+                }
                 ContentPart::ImageUrl { .. } => Err(GatewayError::Bridge(
                     "Responses output rewrite does not support image content".into(),
                 )),

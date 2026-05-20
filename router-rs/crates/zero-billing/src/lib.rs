@@ -97,7 +97,10 @@ pub struct Voucher {
 #[derive(Debug, Error)]
 pub enum BillingError {
     #[error("insufficient balance: need {needed}, have {have}")]
-    InsufficientBalance { needed: MicroDollars, have: MicroDollars },
+    InsufficientBalance {
+        needed: MicroDollars,
+        have: MicroDollars,
+    },
 
     #[error("agent not found: {0}")]
     AgentNotFound(String),
@@ -211,10 +214,8 @@ pub struct CostEstimate {
 impl CostEstimate {
     /// Compute the total estimated cost in micro-dollars.
     pub fn total(&self) -> MicroDollars {
-        let input_cost =
-            self.input_tokens as i64 * self.input_price_per_million.0 / 1_000_000;
-        let output_cost =
-            self.output_tokens as i64 * self.output_price_per_million.0 / 1_000_000;
+        let input_cost = self.input_tokens as i64 * self.input_price_per_million.0 / 1_000_000;
+        let output_cost = self.output_tokens as i64 * self.output_price_per_million.0 / 1_000_000;
         MicroDollars(input_cost + output_cost)
     }
 }

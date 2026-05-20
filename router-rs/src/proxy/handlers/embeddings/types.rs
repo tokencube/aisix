@@ -1,6 +1,4 @@
-use axum::{
-    response::{IntoResponse, Response},
-};
+use axum::response::{IntoResponse, Response};
 use http::StatusCode;
 use thiserror::Error;
 use tokio::time::error::Elapsed;

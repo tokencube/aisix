@@ -86,10 +86,7 @@ impl MessageHistoryStorage for PgMessageHistoryStorage {
         }
     }
 
-    async fn put(
-        &self,
-        history: &StoredMessageHistory,
-    ) -> crate::gateway::error::Result<()> {
+    async fn put(&self, history: &StoredMessageHistory) -> crate::gateway::error::Result<()> {
         use crate::gateway::error::GatewayError;
 
         let status_str = match history.status {
@@ -146,7 +143,10 @@ impl MessageHistoryStorage for PgMessageHistoryStorage {
 fn row_to_history(
     row: sqlx::postgres::PgRow,
 ) -> crate::gateway::error::Result<Option<StoredMessageHistory>> {
-    use crate::gateway::{error::GatewayError, types::{common::Usage, openai::ChatMessage}};
+    use crate::gateway::{
+        error::GatewayError,
+        types::{common::Usage, openai::ChatMessage},
+    };
 
     let messages_json: Value = row.get("cumulative_messages");
     let cumulative_messages: Vec<ChatMessage> = serde_json::from_value(messages_json)

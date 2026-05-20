@@ -356,10 +356,7 @@ mod tests {
             StreamReaderKind::Sse
         }
 
-        fn build_auth_headers(
-            &self,
-            _auth: &ProviderAuth,
-        ) -> crate::error::Result<HeaderMap> {
+        fn build_auth_headers(&self, _auth: &ProviderAuth) -> crate::error::Result<HeaderMap> {
             Ok(HeaderMap::new())
         }
     }
@@ -381,10 +378,7 @@ mod tests {
             StreamReaderKind::Sse
         }
 
-        fn build_auth_headers(
-            &self,
-            _auth: &ProviderAuth,
-        ) -> crate::error::Result<HeaderMap> {
+        fn build_auth_headers(&self, _auth: &ProviderAuth) -> crate::error::Result<HeaderMap> {
             Ok(HeaderMap::new())
         }
     }
