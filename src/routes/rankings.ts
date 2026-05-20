@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { pgPool } from '../db/pool.js';
+import { getModelRegistry } from '../lib/model-registry.js';
 import { logger } from '../lib/logger.js';
 
 export const rankingRoutes = new Hono();
@@ -12,6 +13,7 @@ interface ModelStats {
   avg_latency_ms: number;
   total_cost_usd: number;
   avg_tokens_per_call: number;
+  slug?: string;
 }
 
 rankingRoutes.get('/rankings', async (c) => {
@@ -34,7 +36,13 @@ rankingRoutes.get('/rankings', async (c) => {
       ORDER BY total_calls DESC
     `);
 
-    return c.json({ object: 'list', data: rows });
+    const registry = getModelRegistry();
+    const data = rows.map((r) => ({
+      ...r,
+      slug: registry[r.model] ? r.model : null,
+    }));
+
+    return c.json({ object: 'list', data });
   } catch (err) {
     logger.error(`rankings query failed: ${String(err)}`);
     return c.json({ error: { message: 'Failed to fetch rankings', code: 500 } }, 500);
