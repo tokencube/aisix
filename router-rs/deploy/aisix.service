@@ -1,0 +1,23 @@
+[Unit]
+Description=aisix router (Rust 3.0) — LLM API proxy + admin
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+WorkingDirectory=/opt/aisix
+ExecStart=/usr/bin/docker compose -f /opt/aisix/docker-compose.yaml up -d --wait
+ExecStop=/usr/bin/docker compose -f /opt/aisix/docker-compose.yaml down
+ExecReload=/usr/bin/docker compose -f /opt/aisix/docker-compose.yaml restart aisix
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=aisix
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=120
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

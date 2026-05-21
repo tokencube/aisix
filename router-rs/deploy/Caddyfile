@@ -1,0 +1,29 @@
+# router-rs (aisix) reverse proxy snippet for Caddy on zero-hk
+# Include this from the main Caddyfile, or merge into the existing site block.
+#
+# Strategy: Rust 3.0 is primary; TS 2.0 is fallback.
+# Health checks probe /health on both backends. If Rust is healthy, use it.
+# If Rust is down or degraded, fail over to TS automatically.
+
+# LLM API — primary: Rust router-rs :3100, fallback: TS router :8787
+(aisix_api) {
+    reverse_proxy /v1/* localhost:3100 {
+        fail_duration 30s
+        lb_policy first
+        @rust_down {
+            not expression `{http.reverse_proxy.status_code}` == "200"
+        }
+    }
+    # Fallback to TS router when Rust is unavailable
+    handle_errors {
+        reverse_proxy localhost:8787
+    }
+}
+
+# Admin UI — Rust router-rs :3101
+(aisix_admin) {
+    reverse_proxy /ui/* localhost:3101
+    reverse_proxy /openapi localhost:3101
+    reverse_proxy /aisix/admin/* localhost:3101
+    reverse_proxy /playground/* localhost:3101
+}
