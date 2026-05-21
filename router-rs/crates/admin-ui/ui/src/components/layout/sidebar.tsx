@@ -2,6 +2,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import {
   Boxes,
   ChevronsUpDown,
+  CreditCard,
   Languages,
   KeyRound,
   LayoutDashboard,
@@ -31,6 +32,7 @@ const NAV_GROUPS = [
       { to: '/guardrails', labelKey: 'nav.guardrails', icon: Shield },
       { to: '/policies', labelKey: 'nav.policies', icon: Scale },
       { to: '/apikeys', labelKey: 'nav.apiKeys', icon: KeyRound },
+      { to: '/billing', labelKey: 'nav.billing', icon: CreditCard },
     ],
   },
   {

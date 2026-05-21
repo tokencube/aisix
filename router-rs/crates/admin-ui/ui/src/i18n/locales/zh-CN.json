@@ -8,6 +8,7 @@
     "guardrails": "护栏",
     "policies": "策略",
     "apiKeys": "API 密钥",
+    "billing": "计费",
     "settings": "设置"
   },
   "sidebar": {
@@ -417,5 +418,32 @@
     "loading": "加载中…",
     "noData": "暂无数据。",
     "failedToLoad": "加载数据失败。"
+  },
+  "billing": {
+    "title": "计费",
+    "agentPlaceholder": "输入 agent pubkey…",
+    "lookup": "查询",
+    "enterAgent": "输入 agent pubkey 以查看计费账单。",
+    "agent": "Agent",
+    "balance": "余额（USD）",
+    "columns": {
+      "time": "时间",
+      "kind": "类型",
+      "description": "描述",
+      "amount": "金额",
+      "balanceAfter": "交易后余额",
+      "traceId": "Trace ID"
+    },
+    "kinds": {
+      "topUp": "充值",
+      "voucher": "代金券",
+      "llmCall": "LLM 调用",
+      "refund": "退款",
+      "adjustment": "调整",
+      "promotional": "赠送",
+      "unknown": "未知"
+    },
+    "errorLoad": "加载计费数据失败。",
+    "empty": "暂无交易记录。"
   }
 }

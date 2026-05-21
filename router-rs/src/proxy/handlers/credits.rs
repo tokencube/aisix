@@ -144,13 +144,13 @@ pub async fn credits_history(
     .into_response()
 }
 
-fn transaction_kind_str(kind: &zero_billing::TransactionKind) -> String {
+fn transaction_kind_str(kind: &crate::billing_types::TransactionKind) -> String {
     match kind {
-        zero_billing::TransactionKind::TopUp => "topup".into(),
-        zero_billing::TransactionKind::Voucher => "voucher".into(),
-        zero_billing::TransactionKind::LlmCall => "llm_call".into(),
-        zero_billing::TransactionKind::Refund => "refund".into(),
-        zero_billing::TransactionKind::Adjustment => "adjustment".into(),
-        zero_billing::TransactionKind::Promotional => "promotional".into(),
+        crate::billing_types::TransactionKind::TopUp => "topup".into(),
+        crate::billing_types::TransactionKind::Voucher => "voucher".into(),
+        crate::billing_types::TransactionKind::LlmCall => "llm_call".into(),
+        crate::billing_types::TransactionKind::Refund => "refund".into(),
+        crate::billing_types::TransactionKind::Adjustment => "adjustment".into(),
+        crate::billing_types::TransactionKind::Promotional => "promotional".into(),
     }
 }

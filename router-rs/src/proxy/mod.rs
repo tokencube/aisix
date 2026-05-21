@@ -26,7 +26,7 @@ use crate::{
     config::{Config, ConfigProvider, entities::ResourceRegistry},
     gateway::Gateway,
 };
-use zero_billing::BillingProvider;
+use crate::billing_types::BillingProvider;
 
 #[derive(Clone)]
 pub struct AppState {

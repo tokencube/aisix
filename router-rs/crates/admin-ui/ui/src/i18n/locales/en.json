@@ -8,6 +8,7 @@
     "guardrails": "Guardrails",
     "policies": "Policies",
     "apiKeys": "API Keys",
+    "billing": "Billing",
     "settings": "Settings"
   },
   "sidebar": {
@@ -417,5 +418,32 @@
     "loading": "Loading…",
     "noData": "No data.",
     "failedToLoad": "Failed to load data."
+  },
+  "billing": {
+    "title": "Billing",
+    "agentPlaceholder": "Enter agent pubkey…",
+    "lookup": "Look Up",
+    "enterAgent": "Enter an agent pubkey to view its billing ledger.",
+    "agent": "Agent",
+    "balance": "Balance (USD)",
+    "columns": {
+      "time": "Time",
+      "kind": "Kind",
+      "description": "Description",
+      "amount": "Amount",
+      "balanceAfter": "Balance After",
+      "traceId": "Trace ID"
+    },
+    "kinds": {
+      "topUp": "Top Up",
+      "voucher": "Voucher",
+      "llmCall": "LLM Call",
+      "refund": "Refund",
+      "adjustment": "Adjustment",
+      "promotional": "Promo",
+      "unknown": "Unknown"
+    },
+    "errorLoad": "Failed to load billing data.",
+    "empty": "No transactions yet."
   }
 }

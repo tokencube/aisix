@@ -34,7 +34,7 @@ use crate::{
         hooks::RequestContext,
     },
 };
-use zero_billing::MicroDollars;
+use crate::billing_types::MicroDollars;
 
 fn compute_cost(
     usage: &Usage,

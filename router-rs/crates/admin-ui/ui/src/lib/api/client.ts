@@ -4,6 +4,7 @@ import type {
   DeleteResponse,
   Guardrail,
   ItemResponse,
+  LedgerResponse,
   ListResponse,
   Model,
   Policy,
@@ -151,4 +152,14 @@ export const policiesApi = {
 
   delete: (adminKey: string, id: string) =>
     request<DeleteResponse>('DELETE', `/policies/${encodeURIComponent(id)}`, adminKey),
+};
+
+// ── Billing ───────────────────────────────────────────────────────────────────
+export const billingApi = {
+  ledger: (adminKey: string, agent: string, limit = 50, offset = 0) =>
+    request<LedgerResponse>(
+      'GET',
+      `/billing/ledger/${encodeURIComponent(agent)}?limit=${limit}&offset=${offset}`,
+      adminKey,
+    ),
 };

@@ -1,4 +1,5 @@
 mod admin;
+pub mod billing_types;
 pub mod config;
 pub mod db;
 mod proxy;
@@ -127,7 +128,7 @@ pub async fn run_with_provider(
         resources.clone(),
         gateway,
         message_history_storage,
-        billing,
+        billing.clone(),
         circuit_breaker,
     ))
     .context("failed to create proxy router")?;
@@ -137,7 +138,7 @@ pub async fn run_with_provider(
             res.context("failed to listen for shutdown signal"),
         res = serve_proxy(config.clone(), proxy_router.clone()) =>
             res.context("proxy server error"),
-        res = serve_admin(config.clone(), admin::AppState::new(config, config_provider.clone(), resources, Some(proxy_router))) =>
+        res = serve_admin(config.clone(), admin::AppState::with_billing(config, config_provider.clone(), resources, Some(proxy_router), billing)) =>
             res.context("admin server error"),
     };
 

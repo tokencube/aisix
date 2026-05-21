@@ -17,6 +17,7 @@ import { Route as LayoutPoliciesIndexRouteImport } from './routes/_layout/polici
 import { Route as LayoutPlaygroundIndexRouteImport } from './routes/_layout/playground/index'
 import { Route as LayoutModelsIndexRouteImport } from './routes/_layout/models/index'
 import { Route as LayoutGuardrailsIndexRouteImport } from './routes/_layout/guardrails/index'
+import { Route as LayoutBillingIndexRouteImport } from './routes/_layout/billing/index'
 import { Route as LayoutApikeysIndexRouteImport } from './routes/_layout/apikeys/index'
 import { Route as LayoutProvidersCreateRouteImport } from './routes/_layout/providers/create'
 import { Route as LayoutProvidersIdRouteImport } from './routes/_layout/providers/$id'
@@ -66,6 +67,11 @@ const LayoutModelsIndexRoute = LayoutModelsIndexRouteImport.update({
 const LayoutGuardrailsIndexRoute = LayoutGuardrailsIndexRouteImport.update({
   id: '/guardrails/',
   path: '/guardrails/',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutBillingIndexRoute = LayoutBillingIndexRouteImport.update({
+  id: '/billing/',
+  path: '/billing/',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutApikeysIndexRoute = LayoutApikeysIndexRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/providers/$id': typeof LayoutProvidersIdRoute
   '/providers/create': typeof LayoutProvidersCreateRoute
   '/apikeys/': typeof LayoutApikeysIndexRoute
+  '/billing/': typeof LayoutBillingIndexRoute
   '/guardrails/': typeof LayoutGuardrailsIndexRoute
   '/models/': typeof LayoutModelsIndexRoute
   '/playground/': typeof LayoutPlaygroundIndexRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/providers/$id': typeof LayoutProvidersIdRoute
   '/providers/create': typeof LayoutProvidersCreateRoute
   '/apikeys': typeof LayoutApikeysIndexRoute
+  '/billing': typeof LayoutBillingIndexRoute
   '/guardrails': typeof LayoutGuardrailsIndexRoute
   '/models': typeof LayoutModelsIndexRoute
   '/playground': typeof LayoutPlaygroundIndexRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/_layout/providers/$id': typeof LayoutProvidersIdRoute
   '/_layout/providers/create': typeof LayoutProvidersCreateRoute
   '/_layout/apikeys/': typeof LayoutApikeysIndexRoute
+  '/_layout/billing/': typeof LayoutBillingIndexRoute
   '/_layout/guardrails/': typeof LayoutGuardrailsIndexRoute
   '/_layout/models/': typeof LayoutModelsIndexRoute
   '/_layout/playground/': typeof LayoutPlaygroundIndexRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/providers/$id'
     | '/providers/create'
     | '/apikeys/'
+    | '/billing/'
     | '/guardrails/'
     | '/models/'
     | '/playground/'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/providers/$id'
     | '/providers/create'
     | '/apikeys'
+    | '/billing'
     | '/guardrails'
     | '/models'
     | '/playground'
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/_layout/providers/$id'
     | '/_layout/providers/create'
     | '/_layout/apikeys/'
+    | '/_layout/billing/'
     | '/_layout/guardrails/'
     | '/_layout/models/'
     | '/_layout/playground/'
@@ -311,6 +323,13 @@ declare module '@tanstack/react-router' {
       path: '/guardrails'
       fullPath: '/guardrails/'
       preLoaderRoute: typeof LayoutGuardrailsIndexRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/billing/': {
+      id: '/_layout/billing/'
+      path: '/billing'
+      fullPath: '/billing/'
+      preLoaderRoute: typeof LayoutBillingIndexRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/apikeys/': {
@@ -406,6 +425,7 @@ interface LayoutRouteChildren {
   LayoutProvidersIdRoute: typeof LayoutProvidersIdRoute
   LayoutProvidersCreateRoute: typeof LayoutProvidersCreateRoute
   LayoutApikeysIndexRoute: typeof LayoutApikeysIndexRoute
+  LayoutBillingIndexRoute: typeof LayoutBillingIndexRoute
   LayoutGuardrailsIndexRoute: typeof LayoutGuardrailsIndexRoute
   LayoutModelsIndexRoute: typeof LayoutModelsIndexRoute
   LayoutPlaygroundIndexRoute: typeof LayoutPlaygroundIndexRoute
@@ -426,6 +446,7 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutProvidersIdRoute: LayoutProvidersIdRoute,
   LayoutProvidersCreateRoute: LayoutProvidersCreateRoute,
   LayoutApikeysIndexRoute: LayoutApikeysIndexRoute,
+  LayoutBillingIndexRoute: LayoutBillingIndexRoute,
   LayoutGuardrailsIndexRoute: LayoutGuardrailsIndexRoute,
   LayoutModelsIndexRoute: LayoutModelsIndexRoute,
   LayoutPlaygroundIndexRoute: LayoutPlaygroundIndexRoute,

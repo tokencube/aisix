@@ -5,7 +5,7 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use sqlx::{Row, postgres::PgPool};
 use uuid::Uuid;
-use zero_billing::{
+use crate::billing_types::{
     BillingError, BillingProvider, MicroDollars, Transaction, TransactionKind, Voucher,
 };
 

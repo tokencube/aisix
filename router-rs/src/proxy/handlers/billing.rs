@@ -35,7 +35,7 @@ pub async fn balance(State(state): State<AppState>, request_ctx: RequestContext)
         .billing()
         .get_balance(&api_key.key)
         .await
-        .unwrap_or(zero_billing::MicroDollars(0));
+        .unwrap_or(crate::billing_types::MicroDollars(0));
 
     Json(BalanceResponse {
         data: BalanceData {
@@ -268,7 +268,7 @@ pub async fn create_voucher(
     State(state): State<AppState>,
     Json(body): Json<VoucherCreateRequest>,
 ) -> Response {
-    let amount = zero_billing::MicroDollars::from_dollars(body.amount_usd);
+    let amount = crate::billing_types::MicroDollars::from_dollars(body.amount_usd);
 
     match state
         .billing()

@@ -3,9 +3,6 @@ members = [
     "crates/aisix-llm",
     "crates/aisix-guardrail",
     "crates/admin-ui",
-    "crates/zero-router",
-    "crates/zero-billing",
-    "crates/zero-strand",
 ]
 resolver = "3"
 
@@ -70,7 +67,7 @@ build-ui = ["aisix-admin-ui/build-ui"]
 aisix-llm = { path = "crates/aisix-llm" }
 aisix-guardrail = { path = "crates/aisix-guardrail" }
 aisix-admin-ui = { path = "crates/admin-ui" }
-zero-billing = { path = "crates/zero-billing" }
+
 anyhow.workspace = true
 tokio.workspace = true
 reqwest.workspace = true

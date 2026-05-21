@@ -75,7 +75,7 @@ pub async fn usage(
             continue; // skip credits
         }
         // Only count LLM call debits (exclude adjustments, etc.)
-        if !matches!(tx.kind, zero_billing::TransactionKind::LlmCall) {
+        if !matches!(tx.kind, crate::billing_types::TransactionKind::LlmCall) {
             continue;
         }
         let cost = -tx.amount.to_dollars();

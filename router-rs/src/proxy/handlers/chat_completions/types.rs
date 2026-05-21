@@ -28,7 +28,7 @@ pub enum ChatCompletionError {
     #[error("Model was not inserted into request context after authorization check")]
     MissingModelInContext,
     #[error("Billing error: {0}")]
-    BillingError(#[from] zero_billing::BillingError),
+    BillingError(#[from] crate::billing_types::BillingError),
 }
 
 impl IntoResponse for ChatCompletionError {
@@ -44,7 +44,7 @@ impl IntoResponse for ChatCompletionError {
                 missing_model_response("Chat Completions")
             }
             ChatCompletionError::BillingError(err) => match &err {
-                zero_billing::BillingError::InsufficientBalance { .. } => (
+                crate::billing_types::BillingError::InsufficientBalance { .. } => (
                     StatusCode::PAYMENT_REQUIRED,
                     Json(json!({
                         "error": {

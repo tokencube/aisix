@@ -97,7 +97,6 @@ dependencies = [
  "uuid",
  "validator",
  "vergen-git2",
- "zero-billing",
 ]
 
 [[package]]
@@ -5498,39 +5497,6 @@ dependencies = [
  "quote",
  "syn",
  "synstructure",
-]
-
-[[package]]
-name = "zero-billing"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "zero-router"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "http 1.4.0",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "zero-strand"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "fastrace",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "uuid",
 ]
 
 [[package]]

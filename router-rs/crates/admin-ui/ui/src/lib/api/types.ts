@@ -238,6 +238,29 @@ export type Provider =
       config: BedrockProviderConfig;
     };
 
+// ── Billing ────────────────────────────────────────────────────────────────
+export interface MicroDollars {
+  amount: number;
+}
+
+export interface BillingTransaction {
+  id: string;
+  agent_pubkey: string;
+  kind: 'top_up' | 'voucher' | 'llm_call' | 'refund' | 'adjustment' | 'promotional';
+  amount: number;
+  balance_after: number;
+  trace_id?: string;
+  created_at_ms: number;
+  description: string;
+}
+
+export interface LedgerResponse {
+  agent_pubkey: string;
+  balance: number;
+  transactions: BillingTransaction[];
+  total: number;
+}
+
 // ── ApiKey ────────────────────────────────────────────────────────────────────
 export interface ApiKey {
   key: string;

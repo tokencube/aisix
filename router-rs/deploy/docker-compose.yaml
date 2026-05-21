@@ -18,8 +18,8 @@ services:
     image: router-rs:latest
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3100:3000"
-      - "127.0.0.1:3101:3001"
+      - "0.0.0.0:3100:3000"
+      - "0.0.0.0:3101:3001"
     volumes:
       - ./config.yaml:/etc/aisix/config.yaml:ro
     extra_hosts:

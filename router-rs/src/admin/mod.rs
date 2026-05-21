@@ -1,4 +1,5 @@
 mod apikeys;
+mod billing;
 mod guardrails;
 mod models;
 mod playground;
@@ -27,6 +28,7 @@ use utoipa_scalar::{Scalar, Servable as ScalarServable};
 
 use crate::{
     admin::types::AuthError,
+    billing_types::BillingProvider,
     config::{Config, ConfigProvider, entities::ResourceRegistry},
 };
 
@@ -100,6 +102,7 @@ pub struct AppState {
     config_provider: Arc<dyn ConfigProvider>,
     resources: Arc<ResourceRegistry>,
     proxy_router: Option<Router>,
+    billing_provider: Option<Arc<dyn BillingProvider>>,
 }
 
 impl AppState {
@@ -114,6 +117,23 @@ impl AppState {
             config_provider,
             resources,
             proxy_router,
+            billing_provider: None,
+        }
+    }
+
+    pub fn with_billing(
+        config: Arc<Config>,
+        config_provider: Arc<dyn ConfigProvider>,
+        resources: Arc<ResourceRegistry>,
+        proxy_router: Option<Router>,
+        billing_provider: Arc<dyn BillingProvider>,
+    ) -> Self {
+        Self {
+            config,
+            config_provider,
+            resources,
+            proxy_router,
+            billing_provider: Some(billing_provider),
         }
     }
 
@@ -172,6 +192,11 @@ pub fn create_router(state: AppState) -> Result<Router> {
                                 .put(policies::put)
                                 .delete(policies::delete),
                         ),
+                )
+                .merge(
+                    Router::new()
+                        .route("/billing/ledger", get(billing::ledger_list))
+                        .route("/billing/ledger/{agent}", get(billing::ledger_get)),
                 )
                 .layer(axum::middleware::from_fn_with_state(state.clone(), auth)),
         )
