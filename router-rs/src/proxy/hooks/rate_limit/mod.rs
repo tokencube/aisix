@@ -1,5 +1,5 @@
 mod concurrent;
-mod ratelimit;
+pub(crate) mod ratelimit;
 
 use anyhow::Result;
 use axum::{

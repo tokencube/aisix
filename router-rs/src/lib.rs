@@ -20,7 +20,14 @@ use clap::Parser;
 use log::{error, info};
 use tokio::{select, sync::oneshot};
 
-use crate::{proxy::circuit_breaker::CircuitBreaker, utils::observability::init_observability};
+use crate::{
+    proxy::{
+        RedisRateLimiter,
+        circuit_breaker::CircuitBreaker,
+        ratelimit,
+    },
+    utils::observability::init_observability,
+};
 
 /// Git hash of the aisix core at build time.
 pub const GIT_HASH: &str = env!("VERGEN_GIT_SHA");
@@ -105,6 +112,20 @@ pub async fn run_with_provider(
         .context("failed to create billing provider")?;
 
     let circuit_breaker = Arc::new(CircuitBreaker::new(5, Duration::from_secs(30)));
+
+    if !config.redis.url.is_empty() {
+        match RedisRateLimiter::new(&config.redis.url) {
+            Ok(limiter) => {
+                ratelimit::init_rate_limiter(Arc::new(limiter));
+                info!("initialised Redis rate limiter: {}", config.redis.url);
+            }
+            Err(e) => {
+                error!(
+                    "failed to create Redis rate limiter, using in-memory fallback: {e}"
+                );
+            }
+        }
+    }
 
     let proxy_router = proxy::create_router(proxy::AppState::new(
         config.clone(),

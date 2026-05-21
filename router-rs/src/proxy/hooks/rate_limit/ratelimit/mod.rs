@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, LazyLock},
+    sync::{Arc, OnceLock},
     time::{Duration, Instant},
 };
 
@@ -9,7 +9,10 @@ use skp_ratelimit::Quota;
 use thiserror::Error;
 
 mod local;
+mod redis;
 pub mod utils;
+
+pub use self::redis::RedisRateLimiter;
 
 use crate::config::entities::types::{RateLimit as RateLimitConfig, RateLimitMetric};
 
@@ -90,11 +93,21 @@ pub trait RateLimiter: Send + Sync {
     ) -> RateLimitResult;
 }
 
-static RATE_LIMITER: LazyLock<Arc<dyn RateLimiter>> =
-    LazyLock::new(|| Arc::new(self::local::LocalRateLimiter));
+static RATE_LIMITER: OnceLock<Arc<dyn RateLimiter>> = OnceLock::new();
+
+/// Initialise the global rate limiter. Must be called at most once before any
+/// rate-limit checks. If never called, [`get_rate_limiter`] falls back to
+/// the in-memory [`LocalRateLimiter`](local::LocalRateLimiter).
+pub fn init_rate_limiter(limiter: Arc<dyn RateLimiter>) {
+    // OnceLock::set returns Err if already initialised — that's fine,
+    // the first caller wins.
+    let _ = RATE_LIMITER.set(limiter);
+}
 
 pub fn get_rate_limiter() -> Arc<dyn RateLimiter> {
-    RATE_LIMITER.clone()
+    RATE_LIMITER
+        .get_or_init(|| Arc::new(self::local::LocalRateLimiter))
+        .clone()
 }
 
 #[cfg(test)]

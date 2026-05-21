@@ -141,6 +141,10 @@ skp-ratelimit = { git = "https://github.com/bzp2010/skp-ratelimit.git", branch =
   "memory",
 ] }
 rand = "0.10.1"
+redis = { version = "0.32.7", default-features = false, features = [
+  "tokio-comp",
+  "connection-manager",
+] }
 jsonschema = { version = "0.46.0", default-features = false }
 utoipa-scalar = { version = "0.3", features = ["axum"] }
 rust-embed = { version = "8.11.0", default-features = false, features = [

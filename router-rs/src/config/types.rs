@@ -193,7 +193,25 @@ pub struct Config {
     #[serde(default)]
     pub database: Database,
     #[serde(default)]
+    pub redis: RedisConfig,
+    #[serde(default)]
     pub stripe: StripeConfig,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct RedisConfig {
+    /// Redis connection URL (e.g., redis://127.0.0.1:6379).
+    /// When empty, in-memory rate limiting is used.
+    #[serde(default)]
+    pub url: String,
+}
+
+impl Default for RedisConfig {
+    fn default() -> Self {
+        Self {
+            url: std::env::var("REDIS_URL").unwrap_or_default(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]

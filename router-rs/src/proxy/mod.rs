@@ -20,6 +20,8 @@ use axum::{
 };
 
 use self::{circuit_breaker::CircuitBreaker, message_history::MessageHistoryStorage};
+
+pub(crate) use self::hooks::rate_limit::ratelimit::{RedisRateLimiter, self as ratelimit};
 use crate::{
     config::{Config, ConfigProvider, entities::ResourceRegistry},
     gateway::Gateway,
