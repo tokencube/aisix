@@ -44,6 +44,7 @@ use crate::{
         },
         policies::{RequestGuardrailResolution, resolve_request_guardrails, stable_route_format},
         provider::create_provider_instance,
+        retry::with_retry,
         utils::trace::span_attributes::{apply_span_properties, usage_span_properties},
     },
     utils::future::{WithSpan, maybe_timeout},
@@ -225,11 +226,10 @@ where
 
     let gateway = state.gateway();
     let resources = state.resources();
-    let provider = model.provider(resources.as_ref()).ok_or_else(|| {
+
+    let primary_provider = model.provider(resources.as_ref()).ok_or_else(|| {
         GatewayError::Internal(format!("provider {} not found", model.provider_id))
     })?;
-    let provider_instance = create_provider_instance(gateway.as_ref(), &provider)?;
-    let provider_base_url = provider_instance.effective_base_url().ok();
     let mut lifecycle_state =
         A::prepare_lifecycle(&state, &mut request_ctx, &mut request_data).await?;
     let policy_request_raw = serde_json::to_value(&request_data).map_err(|err| {
@@ -241,7 +241,7 @@ where
     let resolved_guardrails = resolve_request_guardrails(RequestGuardrailResolution {
         request_ctx: &request_ctx,
         model: &model,
-        provider: &provider,
+        provider: &primary_provider,
         route_format: stable_route_format(<AdapterFormat<A> as ChatFormat>::name()),
         request_model: &requested_model_name,
         request_stream: <AdapterFormat<A> as ChatFormat>::is_stream(&request_data),
@@ -259,96 +259,151 @@ where
     )
     .await?;
 
-    let provider_name = provider_instance.def.name();
+    // Build ordered provider list: primary first, then fallbacks.
+    let mut provider_entries: Vec<_> =
+        Vec::with_capacity(1 + model.fallback_providers.len());
+    provider_entries.push(primary_provider);
+    provider_entries.extend(model.fallback_providers(resources.as_ref()));
 
     let circuit_breaker = state.circuit_breaker();
-    if !circuit_breaker.allow(provider_name) {
-        return Err(GatewayError::Provider {
-            status: http::StatusCode::SERVICE_UNAVAILABLE,
-            body: serde_json::json!({
-                "error": format!("circuit breaker open for provider {}", provider_name)
-            }),
-            provider: provider_name.to_string(),
-            retryable: true,
+    let mut last_error: Option<GatewayError> = None;
+    let mut span: Option<Span> = None;
+
+    for provider_entry in &provider_entries {
+        let provider_instance = match create_provider_instance(gateway.as_ref(), provider_entry) {
+            Ok(pi) => pi,
+            Err(e) => {
+                last_error = Some(e);
+                continue;
+            }
+        };
+        let provider_name = provider_instance.def.name().to_string();
+        let provider_base_url = provider_instance.effective_base_url().ok();
+
+        if !circuit_breaker.allow(&provider_name) {
+            continue;
         }
-        .into());
+
+        let current_span = Span::enter_with_local_parent(A::span_name());
+
+        let (result, returned_span) = (WithSpan {
+            inner: maybe_timeout(timeout, with_retry(
+                || async {
+                    gateway
+                        .chat::<AdapterFormat<A>>(&request_data, &provider_instance)
+                        .await
+                },
+                3,
+                Duration::from_secs(1),
+            )),
+            span: Some(current_span),
+        })
+        .await;
+        span = Some(returned_span);
+
+        match result {
+            Ok(Ok(ChatResponse::Complete {
+                mut response,
+                usage,
+            })) => {
+                circuit_breaker.record_success(&provider_name);
+                if let Some(ref span) = span {
+                    apply_span_properties(
+                        span,
+                        A::request_span_properties(
+                            &request_data,
+                            provider_instance.def.as_ref(),
+                            provider_base_url.as_ref(),
+                        ),
+                    );
+                }
+                let output_guardrail_result = apply_output_guardrails::<A>(
+                    &resolved_guardrails,
+                    &mut lifecycle_state,
+                    &mut response,
+                )
+                .await;
+                if let Some(ref span) = span {
+                    apply_span_properties(
+                        span,
+                        output_guardrail_failure_span_properties(&output_guardrail_result, || {
+                            A::response_span_properties(&response, &usage)
+                        }),
+                    );
+                }
+                output_guardrail_result?;
+                A::handle_complete_response(
+                    &state,
+                    &mut request_ctx,
+                    &mut lifecycle_state,
+                    &mut response,
+                    &usage,
+                )
+                .await?;
+                if let Some(ref span) = span {
+                    span.add_properties(|| A::response_span_properties(&response, &usage));
+                }
+                return handle_regular_response::<A>(response, usage, &mut request_ctx).await;
+            }
+            Ok(Ok(ChatResponse::Stream { stream, usage_rx })) => {
+                circuit_breaker.record_success(&provider_name);
+                if let Some(ref span) = span {
+                    apply_span_properties(
+                        span,
+                        A::request_span_properties(
+                            &request_data,
+                            provider_instance.def.as_ref(),
+                            provider_base_url.as_ref(),
+                        ),
+                    );
+                }
+                return handle_stream_response::<A>(
+                    state,
+                    resolved_guardrails,
+                    stream,
+                    usage_rx,
+                    &mut request_ctx,
+                    span.take().unwrap(),
+                    lifecycle_state,
+                )
+                .await;
+            }
+            Ok(Err(err)) => {
+                circuit_breaker.record_failure(&provider_name);
+                if !err.is_retryable() {
+                    if let Some(ref span) = span {
+                        span.add_property(|| ("error.type", "gateway_error"));
+                    }
+                    return Err(err.into());
+                }
+                last_error = Some(err);
+            }
+            Err(_elapsed) => {
+                circuit_breaker.record_failure(&provider_name);
+                let err = GatewayError::Provider {
+                    status: http::StatusCode::GATEWAY_TIMEOUT,
+                    body: serde_json::json!({
+                        "error": format!("request to provider {} timed out", provider_name)
+                    }),
+                    provider: provider_name,
+                    retryable: true,
+                };
+                last_error = Some(err);
+            }
+        }
     }
 
-    let span = Span::enter_with_local_parent(A::span_name());
-    apply_span_properties(
-        &span,
-        A::request_span_properties(
-            &request_data,
-            provider_instance.def.as_ref(),
-            provider_base_url.as_ref(),
-        ),
-    );
-
-    let (response, span) = (WithSpan {
-        inner: maybe_timeout(timeout, async {
-            Ok(state
-                .gateway()
-                .chat::<AdapterFormat<A>>(&request_data, &provider_instance)
-                .await?)
-        }),
-        span: Some(span),
-    })
-    .await;
-
-    match response {
-        Ok(Ok(ChatResponse::Complete {
-            mut response,
-            usage,
-        })) => {
-            circuit_breaker.record_success(provider_name);
-            let output_guardrail_result = apply_output_guardrails::<A>(
-                &resolved_guardrails,
-                &mut lifecycle_state,
-                &mut response,
-            )
-            .await;
-            apply_span_properties(
-                &span,
-                output_guardrail_failure_span_properties(&output_guardrail_result, || {
-                    A::response_span_properties(&response, &usage)
-                }),
-            );
-            output_guardrail_result?;
-            A::handle_complete_response(
-                &state,
-                &mut request_ctx,
-                &mut lifecycle_state,
-                &mut response,
-                &usage,
-            )
-            .await?;
-            span.add_properties(|| A::response_span_properties(&response, &usage));
-            handle_regular_response::<A>(response, usage, &mut request_ctx).await
-        }
-        Ok(Ok(ChatResponse::Stream { stream, usage_rx })) => {
-            circuit_breaker.record_success(provider_name);
-            handle_stream_response::<A>(
-                state,
-                resolved_guardrails,
-                stream,
-                usage_rx,
-                &mut request_ctx,
-                span,
-                lifecycle_state,
-            )
-            .await
-        }
-        Ok(Err(err)) => {
-            circuit_breaker.record_failure(provider_name);
-            span.add_property(|| ("error.type", "gateway_error"));
-            Err(err)
-        }
-        Err(err) => {
-            circuit_breaker.record_failure(provider_name);
-            span.add_property(|| ("error.type", "timeout"));
-            Err(err.into())
-        }
+    // All providers exhausted.
+    let err = last_error.unwrap_or_else(|| {
+        GatewayError::Internal(format!(
+            "no providers available for model {}",
+            model.name
+        ))
+    });
+    if let Some(ref span) = span {
+        span.add_property(|| ("error.type", "all_providers_exhausted"));
     }
+    Err(err.into())
 }
 
 fn policy_input_messages<A>(

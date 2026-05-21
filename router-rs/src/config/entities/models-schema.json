@@ -11,7 +11,12 @@
     },
     "rate_limit": { "type": "object" },
     "input_price_per_million": { "type": "number" },
-    "output_price_per_million": { "type": "number" }
+    "output_price_per_million": { "type": "number" },
+    "fallback_providers": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "fallback_model": { "type": "string", "minLength": 1 }
   },
   "required": ["name", "provider_id", "model"],
   "additionalProperties": false

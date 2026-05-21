@@ -6,6 +6,7 @@ pub(crate) mod message_history;
 mod middlewares;
 mod policies;
 mod provider;
+mod retry;
 mod utils;
 
 use std::sync::Arc;

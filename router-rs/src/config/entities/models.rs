@@ -41,12 +41,30 @@ pub struct Model {
     /// USD per 1M output tokens.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub output_price_per_million: Option<f64>,
+
+    /// Ordered list of fallback provider IDs to try if the primary fails or
+    /// its circuit breaker is open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fallback_providers: Vec<String>,
+
+    /// Model to fall back to if all providers (primary + fallback) are
+    /// exhausted.  The fallback model's own primary provider is then tried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_model: Option<String>,
 }
 
 impl Model {
-    /// Get provider of current model
+    /// Get primary provider of current model
     pub fn provider(&self, resources: &ResourceRegistry) -> Option<ResourceEntry<Provider>> {
         resources.providers.get_by_id(&self.provider_id)
+    }
+
+    /// Get fallback providers in order
+    pub fn fallback_providers(&self, resources: &ResourceRegistry) -> Vec<ResourceEntry<Provider>> {
+        self.fallback_providers
+            .iter()
+            .filter_map(|id| resources.providers.get_by_id(id))
+            .collect()
     }
 }
 
@@ -150,6 +168,30 @@ mod tests {
         "provider_id": "openai-primary",
         "model": 123
     }), false, Some(r#"property "/model" validation failed: 123 is not of type "string""#.to_string()))]
+    #[case::ok_with_fallback_providers(json!({
+        "name": "test",
+        "provider_id": "openai-primary",
+        "model": "gpt-5",
+        "fallback_providers": ["deepseek-primary", "azure-eastus"]
+    }), true, None)]
+    #[case::ok_with_fallback_model(json!({
+        "name": "test",
+        "provider_id": "openai-primary",
+        "model": "gpt-5",
+        "fallback_model": "gpt-5-mini"
+    }), true, None)]
+    #[case::invalid_fallback_providers_type(json!({
+        "name": "test",
+        "provider_id": "openai-primary",
+        "model": "gpt-5",
+        "fallback_providers": "deepseek-primary"
+    }), false, Some(r#"property "/fallback_providers" validation failed: "deepseek-primary" is not of type "array""#.to_string()))]
+    #[case::invalid_fallback_model_type(json!({
+        "name": "test",
+        "provider_id": "openai-primary",
+        "model": "gpt-5",
+        "fallback_model": 123
+    }), false, Some(r#"property "/fallback_model" validation failed: 123 is not of type "string""#.to_string()))]
     #[case::legacy_guardrail_ids_rejected_by_schema(json!({
         "name": "test",
         "provider_id": "openai-primary",
@@ -177,6 +219,39 @@ mod tests {
                 "unexpected error message"
             );
         }
+    }
+
+    #[test]
+    fn deserialize_model_with_fallback_providers_and_model() {
+        let model: super::Model = serde_json::from_value(json!({
+            "name": "test",
+            "provider_id": "openai-primary",
+            "model": "gpt-5",
+            "fallback_providers": ["deepseek-primary", "azure-eastus"],
+            "fallback_model": "gpt-5-mini"
+        }))
+        .unwrap();
+
+        assert_eq!(model.name, "test");
+        assert_eq!(model.provider_id, "openai-primary");
+        assert_eq!(
+            model.fallback_providers,
+            vec!["deepseek-primary", "azure-eastus"]
+        );
+        assert_eq!(model.fallback_model, Some("gpt-5-mini".to_string()));
+    }
+
+    #[test]
+    fn deserialize_model_defaults_empty_fallback_fields() {
+        let model: super::Model = serde_json::from_value(json!({
+            "name": "test",
+            "provider_id": "openai-primary",
+            "model": "gpt-5"
+        }))
+        .unwrap();
+
+        assert!(model.fallback_providers.is_empty());
+        assert!(model.fallback_model.is_none());
     }
 
     #[test]
