@@ -1,7 +1,7 @@
 import { defaultParams, type ColumnState } from './types';
 
 export type ChatMessage = { role: string; content: string };
-export const PLAYGROUND_COLUMNS_STORAGE_KEY = 'aisix-playground-columns-v1';
+export const PLAYGROUND_COLUMNS_STORAGE_KEY = 'router-playground-columns-v1';
 
 function isRole(
   value: unknown,

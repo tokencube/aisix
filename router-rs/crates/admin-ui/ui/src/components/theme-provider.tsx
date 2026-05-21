@@ -8,7 +8,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       attribute="class"
       defaultTheme="system"
       enableSystem
-      storageKey="aisix-ui-theme"
+      storageKey="router-ui-theme"
       disableTransitionOnChange
     >
       {children}

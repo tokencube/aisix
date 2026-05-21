@@ -156,7 +156,7 @@ impl BillingProvider for PgBillingProvider {
         offset: u32,
     ) -> Result<Vec<Transaction>, BillingError> {
         let rows = sqlx::query(
-            "SELECT id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description \
+            "SELECT id::text, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description \
              FROM billing_transactions WHERE agent_pubkey = $1 \
              ORDER BY created_at_ms DESC LIMIT $2 OFFSET $3",
         )
@@ -181,9 +181,9 @@ impl BillingProvider for PgBillingProvider {
                 };
                 let amount: i64 = row.get("amount");
                 let balance_after: i64 = row.get("balance_after");
-                let id: Uuid = row.get("id");
+                let id: String = row.get("id::text");
                 Ok(Transaction {
-                    id: id.to_string(),
+                    id,
                     agent_pubkey: row.get("agent_pubkey"),
                     kind,
                     amount: MicroDollars(amount),

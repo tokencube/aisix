@@ -12,7 +12,7 @@
     "settings": "设置"
   },
   "sidebar": {
-    "appName": "AISIX",
+    "appName": "Router",
     "adminUser": "管理员",
     "apiKeySet": "已设置 API Key",
     "noApiKey": "尚未设置 API Key",

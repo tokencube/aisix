@@ -4,7 +4,7 @@ import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import zhCN from './locales/zh-CN.json';
 
-const LANG_STORAGE_KEY = 'aisix-ui-language';
+const LANG_STORAGE_KEY = 'router-ui-language';
 
 function normalizeLanguage(lang: string | null | undefined) {
   if (!lang) return null;

@@ -37,3 +37,6 @@ pnpm-debug.log*
 # Database files
 *.sqlite
 *.db
+.tmp/
+.tmp/
+package-lock.json

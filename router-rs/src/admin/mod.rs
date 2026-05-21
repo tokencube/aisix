@@ -32,11 +32,11 @@ use crate::{
     config::{Config, ConfigProvider, entities::ResourceRegistry},
 };
 
-pub const PATH_PREFIX: &str = "/aisix/admin";
+pub const PATH_PREFIX: &str = "/router/admin";
 
 #[derive(OpenApi)]
 #[openapi(
-    info(description = "AI Gateway Admin API"),
+    info(description = "Router Admin API"),
     modifiers(&SecurityAddon),
     tags(
         (name = models::OPENAPI_TAG, description = "Admin API for managing AI models"),

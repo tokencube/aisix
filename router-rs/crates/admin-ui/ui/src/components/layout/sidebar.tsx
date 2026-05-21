@@ -45,7 +45,7 @@ const LANGUAGES = [
   { code: 'en', label: 'English' },
   { code: 'zh-CN', label: '简体中文' },
 ] as const;
-const LANG_STORAGE_KEY = 'aisix-ui-language';
+const LANG_STORAGE_KEY = 'router-ui-language';
 
 function NavItem({
   to,

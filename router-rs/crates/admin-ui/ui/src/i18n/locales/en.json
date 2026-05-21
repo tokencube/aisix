@@ -12,7 +12,7 @@
     "settings": "Settings"
   },
   "sidebar": {
-    "appName": "AISIX",
+    "appName": "Router",
     "adminUser": "Admin User",
     "apiKeySet": "API Key has been set",
     "noApiKey": "No API Key has been set",

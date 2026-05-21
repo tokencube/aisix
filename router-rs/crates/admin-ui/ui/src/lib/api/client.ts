@@ -12,7 +12,7 @@ import type {
 } from './types';
 
 /** Admin API base URL — proxied via Vite dev-server to avoid CORS */
-const BASE = '/aisix/admin';
+const BASE = '/router/admin';
 
 export class ApiClientError extends Error {
   readonly status: number;

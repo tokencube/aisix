@@ -169,6 +169,7 @@ pub fn create_router(state: AppState) -> Result<Router> {
         .route("/live", get(handlers::health::live))
         .route("/metrics", get(handlers::metrics::metrics))
         .route("/console", get(|| async { Redirect::to("/ui/") }))
+        .route("/", get(|| async { Redirect::to("/ui/") }))
         .merge(api_router);
 
     let cors = &state.config.server.proxy.cors;
