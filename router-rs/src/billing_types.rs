@@ -153,6 +153,21 @@ pub trait BillingProvider: Send + Sync + 'static {
         payload: &[u8],
         signature: &str,
     ) -> Result<(), BillingError>;
+
+    /// Aggregate LlmCall transactions across all agents, grouped by model.
+    async fn get_model_rankings(&self, days: i32) -> Result<Vec<RankingEntry>, BillingError>;
+}
+
+/// A model usage ranking entry (aggregated across all API keys).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RankingEntry {
+    pub model: String,
+    pub provider: String,
+    pub total_calls: i64,
+    pub success_rate: f64,
+    pub avg_latency_ms: i64,
+    pub total_cost_usd: f64,
+    pub avg_tokens_per_call: i64,
 }
 
 /// Cost estimation for an LLM call before it happens.

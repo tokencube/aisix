@@ -33,7 +33,7 @@ pub struct ModerationResponse {
 
 #[derive(Debug, Serialize)]
 pub struct ModerationResult {
-    flagged: bool,
+    pub flagged: bool,
     categories: Categories,
     category_scores: CategoryScores,
 }
@@ -82,7 +82,7 @@ pub struct CategoryScores {
     violence: f64,
 }
 
-const THRESHOLD: f64 = 0.35;
+pub(crate) const THRESHOLD: f64 = 0.35;
 
 struct CategoryRule {
     keywords: &'static [&'static str],
@@ -323,7 +323,7 @@ fn score_category(text: &str, rule: &CategoryRule) -> f64 {
     (raw * 1e6).round() / 1e6
 }
 
-fn moderate_text(input: &str) -> ModerationResult {
+pub(crate) fn moderate_text(input: &str) -> ModerationResult {
     let mut category_scores_map: Vec<(&str, f64)> = Vec::with_capacity(RULES.len());
 
     for (cat, rule) in RULES {

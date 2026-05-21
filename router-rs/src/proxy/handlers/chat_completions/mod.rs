@@ -13,6 +13,7 @@ use span_attributes::{
 pub use types::ChatCompletionError;
 
 use super::FormatHandlerAdapter;
+use super::moderations::moderate_text;
 use crate::billing_types::MicroDollars;
 use crate::{
     config::entities::{ApiKey, Model, ResourceEntry},
@@ -22,7 +23,9 @@ use crate::{
         traits::{ChatFormat, ProviderCapabilities},
         types::{
             common::Usage,
-            openai::{ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse},
+            openai::{
+                ChatCompletionChunk, ChatCompletionRequest, ChatCompletionResponse, MessageContent,
+            },
         },
     },
     proxy::{
@@ -212,6 +215,47 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
         saw_item.then(|| SseEvent::default().data("[DONE]"))
     }
 
+    async fn prepare_lifecycle(
+        _state: &AppState,
+        _request_ctx: &mut RequestContext,
+        request: &mut Self::Request,
+    ) -> Result<Self::LifecycleState, Self::Error> {
+        // Check user messages with local content moderation.
+        let user_texts: Vec<String> = request
+            .messages
+            .iter()
+            .filter(|m| m.role == "user")
+            .filter_map(|m| match &m.content {
+                Some(MessageContent::Text(t)) => Some(t.clone()),
+                Some(MessageContent::Parts(parts)) => {
+                    let texts: Vec<String> = parts
+                        .iter()
+                        .filter_map(|p| match p {
+                            crate::gateway::types::openai::ContentPart::Text { text } => {
+                                Some(text.clone())
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    Some(texts.join(" "))
+                }
+                None => None,
+            })
+            .collect();
+
+        let combined = user_texts.join("\n");
+        if !combined.is_empty() {
+            let result = moderate_text(&combined);
+            if result.flagged {
+                return Err(bridge_error(GatewayError::Validation(format!(
+                    "content moderation flagged the request"
+                ))));
+            }
+        }
+
+        Ok(Self::LifecycleState::default())
+    }
+
     async fn handle_complete_response(
         state: &AppState,
         request_ctx: &mut RequestContext,
@@ -219,7 +263,7 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
         _response: &mut Self::Response,
         usage: &Usage,
     ) -> Result<(), Self::Error> {
-        let (api_key_str, input_price, output_price) = {
+        let (api_key_str, input_price, output_price, model_name) = {
             let extensions = request_ctx.extensions().await;
             let api_key = extensions.get::<ResourceEntry<ApiKey>>().ok_or_else(|| {
                 bridge_error(GatewayError::Internal(
@@ -235,6 +279,7 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
                 api_key.key.clone(),
                 model.input_price_per_million,
                 model.output_price_per_million,
+                model.name.clone(),
             )
         };
 
@@ -242,9 +287,10 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
             let cost = compute_cost(usage, input_price, output_price);
             if cost > MicroDollars::ZERO {
                 let trace_id = uuid::Uuid::new_v4().to_string();
+                let desc = format!("chat_completion:{}", model_name);
                 state
                     .billing()
-                    .deduct(&api_key_str, cost, &trace_id, "chat completion")
+                    .deduct(&api_key_str, cost, &trace_id, &desc)
                     .await
                     .map_err(ChatCompletionError::from)?;
             }
@@ -263,7 +309,7 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
             None => return Ok(()),
         };
 
-        let (api_key_str, input_price, output_price) = {
+        let (api_key_str, input_price, output_price, model_name) = {
             let extensions = request_ctx.extensions().await;
             let api_key = extensions.get::<ResourceEntry<ApiKey>>().ok_or_else(|| {
                 bridge_error(GatewayError::Internal(
@@ -279,6 +325,7 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
                 api_key.key.clone(),
                 model.input_price_per_million,
                 model.output_price_per_million,
+                model.name.clone(),
             )
         };
 
@@ -286,9 +333,10 @@ impl FormatHandlerAdapter for ChatCompletionsAdapter {
             let cost = compute_cost(usage, input_price, output_price);
             if cost > MicroDollars::ZERO {
                 let trace_id = uuid::Uuid::new_v4().to_string();
+                let desc = format!("chat_completion_stream:{}", model_name);
                 state
                     .billing()
-                    .deduct(&api_key_str, cost, &trace_id, "chat completion (stream)")
+                    .deduct(&api_key_str, cost, &trace_id, &desc)
                     .await
                     .map_err(ChatCompletionError::from)?;
             }

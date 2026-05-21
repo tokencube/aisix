@@ -32,7 +32,7 @@ struct AuthKeyRateLimit {
     interval: String,
 }
 
-pub async fn auth_key(State(_state): State<AppState>, request_ctx: RequestContext) -> Response {
+pub async fn auth_key(State(state): State<AppState>, request_ctx: RequestContext) -> Response {
     let api_key = request_ctx
         .extensions()
         .await
@@ -55,12 +55,23 @@ pub async fn auth_key(State(_state): State<AppState>, request_ctx: RequestContex
         interval: "1m".to_string(),
     });
 
+    let usage = state
+        .billing()
+        .get_ledger(&api_key.key, 2000, 0)
+        .await
+        .unwrap_or_default()
+        .iter()
+        .filter(|tx| {
+            tx.amount.0 < 0 && matches!(tx.kind, crate::billing_types::TransactionKind::LlmCall)
+        })
+        .count() as u64;
+
     Json(AuthKeyResponse {
         data: AuthKeyData {
             label: api_key.id.clone(),
             key: masked_key,
             limit: None,
-            usage: 0,
+            usage,
             is_free_tier: true,
             rate_limit,
         },

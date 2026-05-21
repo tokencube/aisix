@@ -194,10 +194,23 @@ pub async fn get_key(
     let etcd_key = format!("/apikeys/{}", key_id);
 
     match state.config_provider().get::<ApiKey>(&etcd_key).await {
-        Ok(Some(entry)) => Json(KeyResponse {
-            data: to_key_data(&key_id, &entry.value, false),
-        })
-        .into_response(),
+        Ok(Some(entry)) => {
+            let usage = state
+                .billing()
+                .get_ledger(&entry.value.key, 2000, 0)
+                .await
+                .unwrap_or_default()
+                .iter()
+                .filter(|tx| {
+                    tx.amount.0 < 0
+                        && matches!(tx.kind, crate::billing_types::TransactionKind::LlmCall)
+                })
+                .count() as u64;
+
+            let mut data = to_key_data(&key_id, &entry.value, false);
+            data.usage = usage;
+            Json(KeyResponse { data }).into_response()
+        }
         Ok(None) => (
             StatusCode::NOT_FOUND,
             Json(serde_json::json!({

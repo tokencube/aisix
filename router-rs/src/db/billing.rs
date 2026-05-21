@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use crate::billing_types::{
-    BillingError, BillingProvider, MicroDollars, Transaction, TransactionKind, Voucher,
+    BillingError, BillingProvider, MicroDollars, RankingEntry, Transaction, TransactionKind,
+    Voucher,
 };
 use async_trait::async_trait;
 use hmac::{Hmac, Mac};
@@ -468,6 +469,53 @@ impl BillingProvider for PgBillingProvider {
 
         Ok(())
     }
+
+    async fn get_model_rankings(&self, days: i32) -> Result<Vec<RankingEntry>, BillingError> {
+        let cutoff_ms = current_time_ms() - days as i64 * 86_400_000;
+
+        let rows = sqlx::query(
+            "SELECT description, COUNT(*)::bigint AS total_calls, \
+             SUM(ABS(amount))::bigint AS total_cost \
+             FROM billing_transactions \
+             WHERE kind = 'llm_call' AND created_at_ms > $1 \
+             GROUP BY description ORDER BY total_calls DESC",
+        )
+        .bind(cutoff_ms)
+        .fetch_all(&*self.pool)
+        .await
+        .map_err(|e| BillingError::Ledger(format!("get_model_rankings: {e}")))?;
+
+        Ok(rows
+            .iter()
+            .map(|row| {
+                let desc: String = row.get("description");
+                let (model, provider) = parse_model_from_desc(&desc);
+                let total_calls: i64 = row.get("total_calls");
+                let total_cost_micro: i64 = row.get("total_cost");
+                RankingEntry {
+                    model,
+                    provider,
+                    total_calls,
+                    success_rate: 100.0,
+                    avg_latency_ms: 0,
+                    total_cost_usd: total_cost_micro as f64 / 1_000_000.0,
+                    avg_tokens_per_call: 0,
+                }
+            })
+            .collect())
+    }
+}
+
+/// Parse model name and provider from billing description.
+/// Expected formats: "chat_completion:{model}" or "chat_completion_stream:{model}"
+fn parse_model_from_desc(desc: &str) -> (String, String) {
+    if let Some(model) = desc.strip_prefix("chat_completion:") {
+        (model.to_string(), String::new())
+    } else if let Some(model) = desc.strip_prefix("chat_completion_stream:") {
+        (model.to_string(), String::new())
+    } else {
+        (desc.to_string(), String::new())
+    }
 }
 
 /// Verify a Stripe webhook signature using HMAC-SHA256.
@@ -706,6 +754,37 @@ impl BillingProvider for InMemoryBillingProvider {
         Err(BillingError::Stripe(
             "Stripe not yet wired for router-rs".into(),
         ))
+    }
+
+    async fn get_model_rankings(&self, days: i32) -> Result<Vec<RankingEntry>, BillingError> {
+        let cutoff_ms = current_time_ms() - days as i64 * 86_400_000;
+        let txs = self.transactions.read().await;
+        let mut by_desc: std::collections::BTreeMap<String, (i64, i64)> =
+            std::collections::BTreeMap::new();
+        for t in txs.iter() {
+            if t.kind == TransactionKind::LlmCall && t.created_at_ms > cutoff_ms {
+                let entry = by_desc.entry(t.description.clone()).or_insert((0, 0));
+                entry.0 += 1;
+                entry.1 += t.amount.0.abs();
+            }
+        }
+        let mut ranks: Vec<(String, (i64, i64))> = by_desc.into_iter().collect();
+        ranks.sort_by(|a, b| b.1.0.cmp(&a.1.0));
+        Ok(ranks
+            .into_iter()
+            .map(|(desc, (count, cost))| {
+                let (model, _provider) = parse_model_from_desc(&desc);
+                RankingEntry {
+                    model,
+                    provider: String::new(),
+                    total_calls: count,
+                    success_rate: 100.0,
+                    avg_latency_ms: 0,
+                    total_cost_usd: cost as f64 / 1_000_000.0,
+                    avg_tokens_per_call: 0,
+                }
+            })
+            .collect())
     }
 }
 

@@ -14,6 +14,8 @@ pub mod metrics;
 pub mod models;
 pub mod moderations;
 pub(crate) mod openai_error;
+pub mod parameters;
+pub mod rankings;
 pub mod responses;
 pub mod usage;
 

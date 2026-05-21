@@ -123,6 +123,12 @@ pub fn create_router(state: AppState) -> Result<Router> {
         )
         .route("/v1/completions", post(handlers::completions::completions))
         .route("/v1/moderations", post(handlers::moderations::moderations))
+        .route("/v1/parameters", get(handlers::parameters::list_parameters))
+        .route(
+            "/v1/parameters/{model_id}",
+            get(handlers::parameters::model_parameters),
+        )
+        .route("/v1/rankings", get(handlers::rankings::rankings))
         .route("/v1/auth/key", get(handlers::auth_key::auth_key))
         .route(
             "/v1/keys",
