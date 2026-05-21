@@ -178,7 +178,7 @@ fn default_db_pool_size() -> u32 {
 impl Default for Database {
     fn default() -> Self {
         Self {
-            url: String::new(),
+            url: std::env::var("DATABASE_URL").unwrap_or_default(),
             max_connections: default_db_pool_size(),
         }
     }
