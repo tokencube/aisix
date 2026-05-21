@@ -52,6 +52,24 @@ function PlaygroundPage() {
     );
   }, [columns]);
 
+  // Apply ?model= query param to the first column on initial load
+  useEffect(() => {
+    if (typeof window === 'undefined' || models.length === 0) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const modelParam = params.get('model');
+    if (!modelParam) return;
+
+    const decoded = decodeURIComponent(modelParam);
+    const match = models.find((m) => m.key === decoded);
+    if (!match) return;
+
+    setColumns((prev) => {
+      if (prev.length > 0 && prev[0].modelKey === decoded) return prev;
+      return prev.map((col, i) => (i === 0 ? { ...col, modelKey: decoded } : col));
+    });
+  }, [models]);
+
   const canSave = useMemo(
     () => columns.some((c) => c.messages.some((m) => m.content.trim())),
     [columns],
