@@ -107,8 +107,8 @@ pub async fn completions(
         .cloned()
         .expect("apikey should exist in context");
 
-    let model_entry = match state.resources().models.list().get(&body.model) {
-        Some(m) => m.clone(),
+    let model_entry = match state.resources().models.get_by_name(&body.model) {
+        Some(m) => m,
         None => {
             return (
                 axum::http::StatusCode::BAD_REQUEST,
