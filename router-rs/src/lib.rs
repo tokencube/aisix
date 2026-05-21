@@ -21,11 +21,7 @@ use log::{error, info};
 use tokio::{select, sync::oneshot};
 
 use crate::{
-    proxy::{
-        RedisRateLimiter,
-        circuit_breaker::CircuitBreaker,
-        ratelimit,
-    },
+    proxy::{RedisRateLimiter, circuit_breaker::CircuitBreaker, ratelimit},
     utils::observability::init_observability,
 };
 
@@ -120,9 +116,7 @@ pub async fn run_with_provider(
                 info!("initialised Redis rate limiter: {}", config.redis.url);
             }
             Err(e) => {
-                error!(
-                    "failed to create Redis rate limiter, using in-memory fallback: {e}"
-                );
+                error!("failed to create Redis rate limiter, using in-memory fallback: {e}");
             }
         }
     }
