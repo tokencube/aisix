@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod auth_key;
+pub mod billing;
 pub mod chat_completions;
 pub mod completions;
 pub mod credits;

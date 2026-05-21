@@ -128,6 +128,18 @@ pub fn create_router(state: AppState) -> Result<Router> {
             "/v1/credits/history",
             get(handlers::credits::credits_history),
         )
+        .route("/v1/billing/balance", get(handlers::billing::balance))
+        .route("/v1/billing/ledger", get(handlers::billing::ledger))
+        .route("/v1/billing/checkout", post(handlers::billing::checkout))
+        .route("/v1/billing/webhook", post(handlers::billing::webhook))
+        .route(
+            "/v1/billing/voucher/redeem",
+            post(handlers::billing::redeem_voucher),
+        )
+        .route(
+            "/v1/billing/voucher/create",
+            post(handlers::billing::create_voucher),
+        )
         .layer(DefaultBodyLimit::max(10 * 1024 * 1024))
         .layer(from_fn_with_state(state.clone(), middlewares::auth))
         .layer(from_fn(middlewares::trace));
