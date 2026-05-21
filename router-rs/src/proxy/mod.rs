@@ -16,6 +16,7 @@ use axum::{
     Router,
     extract::DefaultBodyLimit,
     middleware::{from_fn, from_fn_with_state},
+    response::Redirect,
     routing::{get, post},
 };
 use metrics_exporter_prometheus::PrometheusHandle;
@@ -136,7 +137,9 @@ pub fn create_router(state: AppState) -> Result<Router> {
         )
         .route(
             "/v1/keys/{key_id}",
-            get(handlers::keys::get_key).delete(handlers::keys::delete_key),
+            get(handlers::keys::get_key)
+                .put(handlers::keys::update_key)
+                .delete(handlers::keys::delete_key),
         )
         .route("/v1/usage", get(handlers::usage::usage))
         .route("/v1/credits", get(handlers::credits::credits))
@@ -165,6 +168,7 @@ pub fn create_router(state: AppState) -> Result<Router> {
         .route("/ready", get(handlers::health::ready))
         .route("/live", get(handlers::health::live))
         .route("/metrics", get(handlers::metrics::metrics))
+        .route("/console", get(|| async { Redirect::to("/ui/") }))
         .merge(api_router);
 
     let cors = &state.config.server.proxy.cors;

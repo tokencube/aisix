@@ -203,7 +203,9 @@ pub fn create_router(state: AppState) -> Result<Router> {
         // These routes use API key authentication instead of Admin key authentication.
         .nest(
             "/playground",
-            Router::new().route("/chat/completions", post(playground::chat_completions)),
+            Router::new()
+                .route("/chat/completions", post(playground::chat_completions))
+                .route("/", get(|| async { Redirect::to("/ui/playground") })),
         )
         .route("/ui", get(|| async { Redirect::to("/ui/") }))
         .route("/ui/", get(aisix_admin_ui::handler))

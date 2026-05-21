@@ -4,7 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use http::StatusCode;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
@@ -89,6 +89,14 @@ fn days_to_ymd(days: u64) -> (u64, u64, u64) {
     (y, m, d)
 }
 
+#[derive(Debug, Deserialize)]
+pub(crate) struct UpdateKeyRequest {
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default)]
+    allowed_models: Option<Vec<String>>,
+}
+
 fn to_key_data(entry_id: &str, api_key: &ApiKey, reveal_full_key: bool) -> KeyData {
     let rate_limit = api_key.rate_limit.as_ref().map(|rl| {
         serde_json::json!({
@@ -153,6 +161,57 @@ pub async fn create_key(State(state): State<AppState>, _request_ctx: RequestCont
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({
                 "error": { "message": format!("Failed to create API key: {}", err), "code": 500 }
+            })),
+        )
+            .into_response(),
+    }
+}
+
+/// PUT /v1/keys/:key_id — update an API key.
+#[fastrace::trace]
+pub async fn update_key(
+    State(state): State<AppState>,
+    Path(key_id): Path<String>,
+    _request_ctx: RequestContext,
+    Json(req): Json<UpdateKeyRequest>,
+) -> Response {
+    let etcd_key = format!("/apikeys/{}", key_id);
+
+    match state.config_provider().get::<ApiKey>(&etcd_key).await {
+        Ok(Some(entry)) => {
+            let mut api_key = entry.value;
+            if let Some(new_key) = req.key {
+                api_key.key = new_key;
+            }
+            if let Some(allowed_models) = req.allowed_models {
+                api_key.allowed_models = allowed_models;
+            }
+
+            match state.config_provider().put(&etcd_key, &api_key).await {
+                Ok(_) => {
+                    let data = to_key_data(&key_id, &api_key, true);
+                    Json(KeyResponse { data }).into_response()
+                }
+                Err(err) => (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({
+                        "error": { "message": format!("Failed to update API key: {}", err), "code": 500 }
+                    })),
+                )
+                    .into_response(),
+            }
+        }
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({
+                "error": { "message": "Key not found", "code": 404 }
+            })),
+        )
+            .into_response(),
+        Err(err) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "error": { "message": format!("Failed to fetch API key: {}", err), "code": 500 }
             })),
         )
             .into_response(),
