@@ -181,8 +181,9 @@ impl BillingProvider for PgBillingProvider {
                 };
                 let amount: i64 = row.get("amount");
                 let balance_after: i64 = row.get("balance_after");
+                let id: Uuid = row.get("id");
                 Ok(Transaction {
-                    id: row.get("id"),
+                    id: id.to_string(),
                     agent_pubkey: row.get("agent_pubkey"),
                     kind,
                     amount: MicroDollars(amount),
@@ -430,7 +431,7 @@ impl BillingProvider for PgBillingProvider {
 
         // Idempotency: check if we already processed this session
         let ref_id = format!("stripe:{session_id}");
-        let existing: Option<String> = sqlx::query_scalar(
+        let existing: Option<Uuid> = sqlx::query_scalar(
             "SELECT id FROM billing_transactions \
              WHERE agent_pubkey = $1 AND kind = 'top_up' AND trace_id = $2 LIMIT 1",
         )
