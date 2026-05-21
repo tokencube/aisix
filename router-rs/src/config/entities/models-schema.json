@@ -5,10 +5,7 @@
     "name": { "type": "string", "minLength": 1 },
     "provider_id": { "type": "string", "minLength": 1 },
     "model": { "type": "string", "minLength": 1 },
-    "timeout": {
-      "type": "integer",
-      "minimum": 0
-    },
+    "timeout": { "type": "integer", "minimum": 0 },
     "rate_limit": { "type": "object" },
     "input_price_per_million": { "type": "number" },
     "output_price_per_million": { "type": "number" },
@@ -16,7 +13,27 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
-    "fallback_model": { "type": "string", "minLength": 1 }
+    "fallback_model": { "type": "string", "minLength": 1 },
+    "display_name": { "type": "string" },
+    "description": { "type": "string" },
+    "context_length": { "type": "integer", "minimum": 0 },
+    "max_completion_tokens": { "type": "integer", "minimum": 0 },
+    "input_modalities": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "output_modalities": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "supports_streaming": { "type": "boolean" },
+    "supports_function_calling": { "type": "boolean" },
+    "supports_json_mode": { "type": "boolean" },
+    "supports_vision": { "type": "boolean" },
+    "supported_parameters": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
   },
   "required": ["name", "provider_id", "model"],
   "additionalProperties": false
