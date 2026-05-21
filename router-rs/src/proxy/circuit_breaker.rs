@@ -58,10 +58,6 @@ impl CircuitBreaker {
         }
     }
 
-    pub fn is_open(&self, provider: &str) -> bool {
-        !self.allow(provider)
-    }
-
     pub fn record_success(&self, provider: &str) {
         self.entries.insert(
             provider.to_string(),
@@ -182,12 +178,4 @@ mod tests {
         assert!(cb.allow("test-provider"));
     }
 
-    #[test]
-    fn is_open_returns_correct_state() {
-        let cb = CircuitBreaker::new(1, Duration::from_millis(10));
-
-        assert!(!cb.is_open("test-provider"));
-        cb.record_failure("test-provider");
-        assert!(cb.is_open("test-provider"));
-    }
 }
