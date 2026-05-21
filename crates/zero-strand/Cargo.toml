@@ -1,0 +1,14 @@
+[package]
+name = "zero-strand"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Zero strand trace — per-LLM-call event emission, email notification, trace closure"
+
+[dependencies]
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+fastrace.workspace = true
+uuid.workspace = true

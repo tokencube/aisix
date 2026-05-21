@@ -1,0 +1,13 @@
+[package]
+name = "zero-router"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Zero email-native agent relay — agent_id → model routing, scope check, email↔chat bridge"
+
+[dependencies]
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+http.workspace = true
