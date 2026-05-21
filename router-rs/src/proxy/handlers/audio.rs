@@ -16,10 +16,7 @@ pub use types::AudioError;
 
 use crate::{
     config::entities::{Model, ResourceEntry},
-    gateway::{
-        error::GatewayError,
-        types::common::Usage,
-    },
+    gateway::{error::GatewayError, types::common::Usage},
     proxy::{
         AppState,
         hooks::{self, RequestContext},
@@ -36,7 +33,11 @@ fn extract_model_from_multipart(body: &[u8]) -> Option<String> {
     let after_headers = after.find("\r\n\r\n")?;
     let value_start = pos + marker.len() + after_headers + 4;
     let value_end = body_str[value_start..].find('\r')?;
-    Some(body_str[value_start..value_start + value_end].trim().to_string())
+    Some(
+        body_str[value_start..value_start + value_end]
+            .trim()
+            .to_string(),
+    )
 }
 
 pub async fn tts_speech(
@@ -74,7 +75,10 @@ pub async fn tts_speech(
     let span = Span::enter_with_local_parent("aisix.llm.tts_speech");
 
     let (response, span) = (WithSpan {
-        inner: maybe_timeout(timeout, gateway.tts_speech(&request_data, &provider_instance)),
+        inner: maybe_timeout(
+            timeout,
+            gateway.tts_speech(&request_data, &provider_instance),
+        ),
         span: Some(span),
     })
     .await;

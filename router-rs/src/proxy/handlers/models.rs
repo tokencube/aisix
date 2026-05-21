@@ -85,7 +85,11 @@ pub async fn list_models(
             .list()
             .values()
             .filter_map(|entry| {
-                if api_key.allowed_models.iter().any(|m| m == "*" || m == &entry.name || m == &entry.model) {
+                if api_key
+                    .allowed_models
+                    .iter()
+                    .any(|m| m == "*" || m == &entry.name || m == &entry.model)
+                {
                     Some(Model {
                         id: entry.id.clone(),
                         object: "model",
@@ -123,7 +127,11 @@ pub async fn model_detail(
         .ok_or_else(|| ModelError::NotFound(model_id.clone()))?;
 
     // Check if API key has access to this specific model
-    if !api_key.allowed_models.iter().any(|m| m == "*" || m == &entry.name || m == &entry.model) {
+    if !api_key
+        .allowed_models
+        .iter()
+        .any(|m| m == "*" || m == &entry.name || m == &entry.model)
+    {
         return Err(ModelError::NotFound(model_id));
     }
 

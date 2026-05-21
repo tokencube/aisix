@@ -14,10 +14,7 @@ pub use types::ImageError;
 
 use crate::{
     config::entities::{Model, ResourceEntry},
-    gateway::{
-        error::GatewayError,
-        types::common::Usage,
-    },
+    gateway::{error::GatewayError, types::common::Usage},
     proxy::{
         AppState,
         hooks::{self, RequestContext},
@@ -61,7 +58,10 @@ pub async fn image_generation(
     let span = Span::enter_with_local_parent("aisix.llm.image_generation");
 
     let (response, span) = (WithSpan {
-        inner: maybe_timeout(timeout, gateway.image_generation(&request_data, &provider_instance)),
+        inner: maybe_timeout(
+            timeout,
+            gateway.image_generation(&request_data, &provider_instance),
+        ),
         span: Some(span),
     })
     .await;

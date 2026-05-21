@@ -87,10 +87,7 @@ impl AppState {
 pub fn create_router(state: AppState) -> Result<Router> {
     let api_router = Router::new()
         .route("/v1/models", get(handlers::models::list_models))
-        .route(
-            "/v1/models/{model_id}",
-            get(handlers::models::model_detail),
-        )
+        .route("/v1/models/{model_id}", get(handlers::models::model_detail))
         .route(
             "/v1/chat/completions",
             post(handlers::format_handler::<handlers::chat_completions::ChatCompletionsAdapter>),
@@ -109,10 +106,7 @@ pub fn create_router(state: AppState) -> Result<Router> {
             "/v1/images/generations",
             post(handlers::images::image_generation),
         )
-        .route(
-            "/v1/audio/speech",
-            post(handlers::audio::tts_speech),
-        )
+        .route("/v1/audio/speech", post(handlers::audio::tts_speech))
         .route(
             "/v1/audio/transcriptions",
             post(handlers::audio::stt_transcription),

@@ -260,8 +260,7 @@ where
     .await?;
 
     // Build ordered provider list: primary first, then fallbacks.
-    let mut provider_entries: Vec<_> =
-        Vec::with_capacity(1 + model.fallback_providers.len());
+    let mut provider_entries: Vec<_> = Vec::with_capacity(1 + model.fallback_providers.len());
     provider_entries.push(primary_provider);
     provider_entries.extend(model.fallback_providers(resources.as_ref()));
 
@@ -287,15 +286,18 @@ where
         let current_span = Span::enter_with_local_parent(A::span_name());
 
         let (result, returned_span) = (WithSpan {
-            inner: maybe_timeout(timeout, with_retry(
-                || async {
-                    gateway
-                        .chat::<AdapterFormat<A>>(&request_data, &provider_instance)
-                        .await
-                },
-                3,
-                Duration::from_secs(1),
-            )),
+            inner: maybe_timeout(
+                timeout,
+                with_retry(
+                    || async {
+                        gateway
+                            .chat::<AdapterFormat<A>>(&request_data, &provider_instance)
+                            .await
+                    },
+                    3,
+                    Duration::from_secs(1),
+                ),
+            ),
             span: Some(current_span),
         })
         .await;
@@ -395,10 +397,7 @@ where
 
     // All providers exhausted.
     let err = last_error.unwrap_or_else(|| {
-        GatewayError::Internal(format!(
-            "no providers available for model {}",
-            model.name
-        ))
+        GatewayError::Internal(format!("no providers available for model {}", model.name))
     });
     if let Some(ref span) = span {
         span.add_property(|| ("error.type", "all_providers_exhausted"));

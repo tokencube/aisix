@@ -183,10 +183,7 @@ impl Gateway {
             }
         })?;
 
-        let model = request
-            .get("model")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let model = request.get("model").and_then(Value::as_str).unwrap_or("");
         let endpoint_path = transform.image_generation_endpoint_path(model);
         let base_url = instance.effective_base_url()?;
         let url = instance
@@ -214,16 +211,15 @@ impl Gateway {
         request: &Value,
         instance: &ProviderInstance,
     ) -> Result<(Bytes, String)> {
-        let transform = instance.def.as_tts_transform().ok_or_else(|| {
-            GatewayError::TtsNotSupported {
-                provider: instance.def.name().to_string(),
-            }
-        })?;
+        let transform =
+            instance
+                .def
+                .as_tts_transform()
+                .ok_or_else(|| GatewayError::TtsNotSupported {
+                    provider: instance.def.name().to_string(),
+                })?;
 
-        let model = request
-            .get("model")
-            .and_then(Value::as_str)
-            .unwrap_or("");
+        let model = request.get("model").and_then(Value::as_str).unwrap_or("");
         let endpoint_path = transform.tts_endpoint_path(model);
         let base_url = instance.effective_base_url()?;
         let url = instance
@@ -259,11 +255,13 @@ impl Gateway {
         content_type: &str,
         instance: &ProviderInstance,
     ) -> Result<Value> {
-        let transform = instance.def.as_stt_transform().ok_or_else(|| {
-            GatewayError::SttNotSupported {
-                provider: instance.def.name().to_string(),
-            }
-        })?;
+        let transform =
+            instance
+                .def
+                .as_stt_transform()
+                .ok_or_else(|| GatewayError::SttNotSupported {
+                    provider: instance.def.name().to_string(),
+                })?;
 
         let endpoint_path = transform.stt_endpoint_path("");
         let base_url = instance.effective_base_url()?;

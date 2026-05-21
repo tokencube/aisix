@@ -37,8 +37,9 @@ impl IntoResponse for AudioError {
                     GatewayError::Provider { .. }
                     | GatewayError::Http(_)
                     | GatewayError::Stream(_) => StatusCode::BAD_GATEWAY,
-                    GatewayError::TtsNotSupported { .. }
-                    | GatewayError::SttNotSupported { .. } => StatusCode::NOT_IMPLEMENTED,
+                    GatewayError::TtsNotSupported { .. } | GatewayError::SttNotSupported { .. } => {
+                        StatusCode::NOT_IMPLEMENTED
+                    }
                     _ => err.status_code(),
                 };
                 gateway_error_response("Audio", &err, status)
