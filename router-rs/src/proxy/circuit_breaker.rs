@@ -43,10 +43,7 @@ impl CircuitBreaker {
             State::Open => {
                 if let Some(opened_at) = entry.opened_at {
                     if opened_at.elapsed() >= self.recovery_timeout {
-                        info!(
-                            "circuit breaker HALF-OPEN for provider '{}'",
-                            provider
-                        );
+                        info!("circuit breaker HALF-OPEN for provider '{}'", provider);
                         entry.state = State::HalfOpen;
                         entry.opened_at = None;
                         return true;
@@ -177,5 +174,4 @@ mod tests {
         cb.record_failure("test-provider");
         assert!(cb.allow("test-provider"));
     }
-
 }
