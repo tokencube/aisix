@@ -78,13 +78,13 @@ impl BillingProvider for PgBillingProvider {
         let balance_after = MicroDollars(balance.0 - amount.0);
         let now_ms = current_time_ms();
 
-        let id = Uuid::new_v4().to_string();
+        let id = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO billing_transactions \
              (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&id)
+        .bind(id)
         .bind(agent_pubkey)
         .bind("llm_call")
         .bind(-amount.0)
@@ -97,7 +97,7 @@ impl BillingProvider for PgBillingProvider {
         .map_err(|e| BillingError::Ledger(format!("deduct: {e}")))?;
 
         Ok(Transaction {
-            id,
+            id: id.to_string(),
             agent_pubkey: agent_pubkey.into(),
             kind: TransactionKind::LlmCall,
             amount: MicroDollars(-amount.0),
@@ -119,13 +119,13 @@ impl BillingProvider for PgBillingProvider {
         let balance_after = MicroDollars(balance.0 + amount.0);
         let now_ms = current_time_ms();
 
-        let id = Uuid::new_v4().to_string();
+        let id = Uuid::new_v4();
         sqlx::query(
             "INSERT INTO billing_transactions \
              (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&id)
+        .bind(id)
         .bind(agent_pubkey)
         .bind("refund")
         .bind(amount.0)
@@ -138,7 +138,7 @@ impl BillingProvider for PgBillingProvider {
         .map_err(|e| BillingError::Ledger(format!("refund: {e}")))?;
 
         Ok(Transaction {
-            id,
+            id: id.to_string(),
             agent_pubkey: agent_pubkey.into(),
             kind: TransactionKind::Refund,
             amount,
@@ -256,14 +256,14 @@ impl BillingProvider for PgBillingProvider {
         let balance = self.get_balance(agent_pubkey).await?;
         let balance_after = MicroDollars(balance.0 + amount.0);
 
-        let id = Uuid::new_v4().to_string();
+        let id = Uuid::new_v4();
         let description = format!("Redeemed voucher {code}");
         sqlx::query(
             "INSERT INTO billing_transactions \
              (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&id)
+        .bind(id)
         .bind(agent_pubkey)
         .bind("voucher")
         .bind(amount.0)
@@ -276,7 +276,7 @@ impl BillingProvider for PgBillingProvider {
         .map_err(|e| BillingError::Ledger(format!("redeem_voucher insert: {e}")))?;
 
         Ok(Transaction {
-            id,
+            id: id.to_string(),
             agent_pubkey: agent_pubkey.into(),
             kind: TransactionKind::Voucher,
             amount,
@@ -448,14 +448,14 @@ impl BillingProvider for PgBillingProvider {
         let balance = self.get_balance(agent_id).await?;
         let balance_after = MicroDollars(balance.0 + amount.0);
         let now_ms = current_time_ms();
-        let id = Uuid::new_v4().to_string();
+        let id = Uuid::new_v4();
 
         sqlx::query(
             "INSERT INTO billing_transactions \
              (id, agent_pubkey, kind, amount, balance_after, trace_id, created_at_ms, description) \
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(&id)
+        .bind(id)
         .bind(agent_id)
         .bind("top_up")
         .bind(amount.0)

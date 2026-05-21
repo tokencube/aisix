@@ -79,11 +79,13 @@ pub async fn check(ctx: &mut RequestContext, model_name: String) -> Result<(), A
         }
     };
 
-    // Check if API key has access to this model (wildcard "*" grants access to all)
-    if !api_key
-        .allowed_models
-        .iter()
-        .any(|m| m == "*" || m == &model_name)
+    // Check if API key has access to this model.
+    // An empty allowed_models means "all models" (same as wildcard "*").
+    if !api_key.allowed_models.is_empty()
+        && !api_key
+            .allowed_models
+            .iter()
+            .any(|m| m == "*" || m == &model_name)
     {
         return Err(AuthorizationError::AccessForbidden(model_name.clone()));
     }
