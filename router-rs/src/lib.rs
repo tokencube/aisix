@@ -19,12 +19,10 @@ use anyhow::{Context, Result, anyhow};
 use axum::Router;
 use clap::Parser;
 use log::{error, info};
+use metrics_exporter_prometheus::PrometheusBuilder;
 use tokio::{select, sync::oneshot};
 
-use crate::{
-    proxy::{RedisRateLimiter, circuit_breaker::CircuitBreaker, ratelimit},
-    utils::observability::init_observability,
-};
+use crate::proxy::{RedisRateLimiter, circuit_breaker::CircuitBreaker, ratelimit};
 
 /// Git hash of the aisix core at build time.
 pub const GIT_HASH: &str = env!("VERGEN_GIT_SHA");
@@ -47,8 +45,21 @@ pub struct Args {
 /// Initialises observability, loads config, starts proxy and admin servers,
 /// and blocks until a signal is received or a server error occurs.
 pub async fn run(config_file: Option<String>) -> Result<()> {
-    let (ob_shutdown_signal, ob_shutdown_task) =
-        init_observability().context("failed to initialize observability")?;
+    // Initialize logging + tracing (no OTLP metrics — we use Prometheus).
+    let (log_tx, log_shutdown_handle) =
+        utils::observability::init_observability_log().context("failed to initialize logging")?;
+    let (trace_tx, trace_shutdown_handle) =
+        utils::observability::init_observability_trace(None, None)
+            .context("failed to initialize tracing")?;
+
+    let ob_shutdown_signal = utils::observability::shutdown_handler(|| async move {
+        let _ = trace_tx.send(());
+        let _ = trace_shutdown_handle.await;
+        let _ = log_tx.send(());
+        let _ = log_shutdown_handle.await;
+    })
+    .0;
+    let ob_shutdown_task = tokio::spawn(async {}); // placeholder, real shutdown handled above
 
     let config = match config::load(config_file).context("failed to load configuration") {
         Ok(c) => Arc::new(c),
@@ -110,6 +121,12 @@ pub async fn run_with_provider(
 
     let circuit_breaker = Arc::new(CircuitBreaker::new(5, Duration::from_secs(30)));
 
+    // Install Prometheus metrics recorder and describe standard metrics.
+    let prometheus_handle = PrometheusBuilder::new()
+        .install_recorder()
+        .context("failed to install Prometheus metrics recorder")?;
+    crate::utils::metrics::describe_metrics();
+
     if !config.redis.url.is_empty() {
         match RedisRateLimiter::new(&config.redis.url) {
             Ok(limiter) => {
@@ -130,6 +147,7 @@ pub async fn run_with_provider(
         message_history_storage,
         billing.clone(),
         circuit_breaker,
+        prometheus_handle,
     ))
     .context("failed to create proxy router")?;
 

@@ -142,10 +142,18 @@ fn now_epoch() -> u64 {
         .as_secs()
 }
 
-fn build_model_response(entry: &ResourceEntry<super::super::super::config::entities::Model>) -> ModelResponse {
+fn build_model_response(
+    entry: &ResourceEntry<super::super::super::config::entities::Model>,
+) -> ModelResponse {
     let created = entry.revision() as u64;
-    let input_mods = entry.input_modalities.clone().unwrap_or_else(|| vec!["text".into()]);
-    let output_mods = entry.output_modalities.clone().unwrap_or_else(|| vec!["text".into()]);
+    let input_mods = entry
+        .input_modalities
+        .clone()
+        .unwrap_or_else(|| vec!["text".into()]);
+    let output_mods = entry
+        .output_modalities
+        .clone()
+        .unwrap_or_else(|| vec!["text".into()]);
     let context_len = entry.context_length.unwrap_or(8192);
 
     let prompt_price = entry
@@ -163,7 +171,10 @@ fn build_model_response(entry: &ResourceEntry<super::super::super::config::entit
         created,
         owned_by: entry.provider_id.clone(),
         provider: entry.provider_id.clone(),
-        name: entry.display_name.clone().unwrap_or_else(|| entry.name.clone()),
+        name: entry
+            .display_name
+            .clone()
+            .unwrap_or_else(|| entry.name.clone()),
         canonical_slug: Some(entry.name.clone()),
         context_length: Some(context_len),
         description: entry.description.clone(),
@@ -195,10 +206,14 @@ fn build_model_response(entry: &ResourceEntry<super::super::super::config::entit
             is_moderated: false,
         }),
         per_request_limits: None,
-        supported_parameters: entry
-            .supported_parameters
-            .clone()
-            .unwrap_or_else(|| vec!["max_tokens".into(), "temperature".into(), "stop".into(), "stream".into()]),
+        supported_parameters: entry.supported_parameters.clone().unwrap_or_else(|| {
+            vec![
+                "max_tokens".into(),
+                "temperature".into(),
+                "stop".into(),
+                "stream".into(),
+            ]
+        }),
         default_parameters: DefaultParameters {
             temperature: None,
             top_p: None,

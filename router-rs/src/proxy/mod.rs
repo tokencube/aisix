@@ -18,15 +18,16 @@ use axum::{
     middleware::{from_fn, from_fn_with_state},
     routing::{get, post},
 };
+use metrics_exporter_prometheus::PrometheusHandle;
 
 use self::{circuit_breaker::CircuitBreaker, message_history::MessageHistoryStorage};
 
 pub(crate) use self::hooks::rate_limit::ratelimit::{self as ratelimit, RedisRateLimiter};
+use crate::billing_types::BillingProvider;
 use crate::{
     config::{Config, ConfigProvider, entities::ResourceRegistry},
     gateway::Gateway,
 };
-use crate::billing_types::BillingProvider;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -38,6 +39,7 @@ pub struct AppState {
     message_history_storage: Arc<dyn MessageHistoryStorage>,
     billing: Arc<dyn BillingProvider>,
     circuit_breaker: Arc<CircuitBreaker>,
+    metrics_handle: PrometheusHandle,
 }
 
 impl AppState {
@@ -49,6 +51,7 @@ impl AppState {
         message_history_storage: Arc<dyn MessageHistoryStorage>,
         billing: Arc<dyn BillingProvider>,
         circuit_breaker: Arc<CircuitBreaker>,
+        metrics_handle: PrometheusHandle,
     ) -> Self {
         Self {
             config,
@@ -58,6 +61,7 @@ impl AppState {
             message_history_storage,
             billing,
             circuit_breaker,
+            metrics_handle,
         }
     }
 
@@ -83,6 +87,10 @@ impl AppState {
 
     pub fn circuit_breaker(&self) -> Arc<CircuitBreaker> {
         self.circuit_breaker.clone()
+    }
+
+    pub fn metrics_handle(&self) -> PrometheusHandle {
+        self.metrics_handle.clone()
     }
 }
 

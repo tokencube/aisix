@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
+use crate::billing_types::{
+    BillingError, BillingProvider, MicroDollars, Transaction, TransactionKind, Voucher,
+};
 use async_trait::async_trait;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use sqlx::{Row, postgres::PgPool};
 use uuid::Uuid;
-use crate::billing_types::{
-    BillingError, BillingProvider, MicroDollars, Transaction, TransactionKind, Voucher,
-};
 
 use crate::config::{Database, StripeConfig};
 

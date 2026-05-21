@@ -108,11 +108,14 @@ pub async fn ledger_get(
 
     let total = transactions.len();
 
-    (StatusCode::OK, axum::Json(LedgerResponse {
-        agent_pubkey: agent,
-        balance,
-        transactions,
-        total,
-    }))
-    .into_response()
+    (
+        StatusCode::OK,
+        axum::Json(LedgerResponse {
+            agent_pubkey: agent,
+            balance,
+            transactions,
+            total,
+        }),
+    )
+        .into_response()
 }

@@ -53,7 +53,6 @@ pub struct Model {
     pub fallback_model: Option<String>,
 
     // ── Rich metadata for OpenRouter-compatible model listing ──
-
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
 

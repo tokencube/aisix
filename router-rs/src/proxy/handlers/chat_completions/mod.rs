@@ -13,6 +13,7 @@ use span_attributes::{
 pub use types::ChatCompletionError;
 
 use super::FormatHandlerAdapter;
+use crate::billing_types::MicroDollars;
 use crate::{
     config::entities::{ApiKey, Model, ResourceEntry},
     gateway::{
@@ -34,7 +35,6 @@ use crate::{
         hooks::RequestContext,
     },
 };
-use crate::billing_types::MicroDollars;
 
 fn compute_cost(
     usage: &Usage,
