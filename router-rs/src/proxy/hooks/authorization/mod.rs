@@ -80,12 +80,6 @@ pub async fn check(ctx: &mut RequestContext, model_name: String) -> Result<(), A
     };
 
     // Check if API key has access to this model (wildcard "*" grants access to all)
-    log::info!(
-        "authz: api_key={} allowed_models={:?} requested_model={}",
-        api_key.key,
-        api_key.allowed_models,
-        model_name
-    );
     if !api_key
         .allowed_models
         .iter()
