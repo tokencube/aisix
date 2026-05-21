@@ -259,6 +259,21 @@ where
     )
     .await?;
 
+    let provider_name = provider_instance.def.name();
+
+    let circuit_breaker = state.circuit_breaker();
+    if !circuit_breaker.allow(provider_name) {
+        return Err(GatewayError::Provider {
+            status: http::StatusCode::SERVICE_UNAVAILABLE,
+            body: serde_json::json!({
+                "error": format!("circuit breaker open for provider {}", provider_name)
+            }),
+            provider: provider_name.to_string(),
+            retryable: true,
+        }
+        .into());
+    }
+
     let span = Span::enter_with_local_parent(A::span_name());
     apply_span_properties(
         &span,
@@ -285,6 +300,7 @@ where
             mut response,
             usage,
         })) => {
+            circuit_breaker.record_success(provider_name);
             let output_guardrail_result = apply_output_guardrails::<A>(
                 &resolved_guardrails,
                 &mut lifecycle_state,
@@ -310,6 +326,7 @@ where
             handle_regular_response::<A>(response, usage, &mut request_ctx).await
         }
         Ok(Ok(ChatResponse::Stream { stream, usage_rx })) => {
+            circuit_breaker.record_success(provider_name);
             handle_stream_response::<A>(
                 state,
                 resolved_guardrails,
@@ -322,10 +339,12 @@ where
             .await
         }
         Ok(Err(err)) => {
+            circuit_breaker.record_failure(provider_name);
             span.add_property(|| ("error.type", "gateway_error"));
             Err(err)
         }
         Err(err) => {
+            circuit_breaker.record_failure(provider_name);
             span.add_property(|| ("error.type", "timeout"));
             Err(err.into())
         }

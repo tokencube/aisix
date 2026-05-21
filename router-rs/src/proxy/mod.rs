@@ -1,3 +1,4 @@
+pub(crate) mod circuit_breaker;
 mod guardrails;
 mod handlers;
 mod hooks;
@@ -17,7 +18,7 @@ use axum::{
     routing::{get, post},
 };
 
-use self::message_history::MessageHistoryStorage;
+use self::{circuit_breaker::CircuitBreaker, message_history::MessageHistoryStorage};
 use crate::{
     config::{Config, ConfigProvider, entities::ResourceRegistry},
     gateway::Gateway,
@@ -33,6 +34,7 @@ pub struct AppState {
     gateway: Arc<Gateway>,
     message_history_storage: Arc<dyn MessageHistoryStorage>,
     billing: Arc<dyn BillingProvider>,
+    circuit_breaker: Arc<CircuitBreaker>,
 }
 
 impl AppState {
@@ -43,6 +45,7 @@ impl AppState {
         gateway: Arc<Gateway>,
         message_history_storage: Arc<dyn MessageHistoryStorage>,
         billing: Arc<dyn BillingProvider>,
+        circuit_breaker: Arc<CircuitBreaker>,
     ) -> Self {
         Self {
             config,
@@ -51,6 +54,7 @@ impl AppState {
             gateway,
             message_history_storage,
             billing,
+            circuit_breaker,
         }
     }
 
@@ -72,6 +76,10 @@ impl AppState {
 
     pub fn billing(&self) -> Arc<dyn BillingProvider> {
         self.billing.clone()
+    }
+
+    pub fn circuit_breaker(&self) -> Arc<CircuitBreaker> {
+        self.circuit_breaker.clone()
     }
 }
 

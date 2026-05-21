@@ -12,7 +12,7 @@ pub mod guardrail {
     pub use aisix_guardrail::*;
 }
 
-use std::{fmt::Debug, sync::Arc};
+use std::{fmt::Debug, sync::Arc, time::Duration};
 
 use anyhow::{Context, Result, anyhow};
 use axum::Router;
@@ -20,7 +20,10 @@ use clap::Parser;
 use log::{error, info};
 use tokio::{select, sync::oneshot};
 
-use crate::utils::observability::init_observability;
+use crate::{
+    proxy::circuit_breaker::CircuitBreaker,
+    utils::observability::init_observability,
+};
 
 /// Git hash of the aisix core at build time.
 pub const GIT_HASH: &str = env!("VERGEN_GIT_SHA");
@@ -104,6 +107,11 @@ pub async fn run_with_provider(
         .await
         .context("failed to create billing provider")?;
 
+    let circuit_breaker = Arc::new(CircuitBreaker::new(
+        5,
+        Duration::from_secs(30),
+    ));
+
     let proxy_router = proxy::create_router(proxy::AppState::new(
         config.clone(),
         config_provider.clone(),
@@ -111,6 +119,7 @@ pub async fn run_with_provider(
         gateway,
         message_history_storage,
         billing,
+        circuit_breaker,
     ))
     .context("failed to create proxy router")?;
 
